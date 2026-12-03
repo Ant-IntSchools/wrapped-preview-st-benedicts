@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en-GB">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>St Benedict&#39;s School · 2026 Wrapped</title>
+<script src="vendor/hyperframes-player.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
+    font-family: system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+  #stage { position: absolute; inset: 0; }
+  hyperframes-player { display: block; width: 100%; height: 100%; }
+  #taps { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 2fr; }
+  /* Each bar is a button with a taller hit area than the 3px line it draws. */
+  #bars { position: absolute; top: 4px; left: 8px; right: 8px; display: flex; gap: 4px; }
+  #bars button { flex: 1; min-width: 0; padding: 8px 2px; border: 0; background: none;
+    cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  #bars span { display: block; height: 3px; background: #fff5; border-radius: 2px;
+    overflow: hidden; transition: height 0.1s; }
+  #bars button:hover span { height: 5px; }
+  #bars button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: 4px; }
+  #bars i { display: block; height: 100%; background: #fff; transform: scaleX(0);
+    transform-origin: left; will-change: transform; }
+  #bars button.looping span { background: #ffd54a66; }
+  #bars button.looping i { background: #ffd54a; }
+  /* Loop indicators, bottom left: icons only, so they don't cover the Story. */
+  #loops { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 8px; pointer-events: none; }
+  #loops span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+    background: #000a; color: #fff; opacity: 0.5; }
+  #loops span[hidden] { display: none; }
+  #loops text { fill: currentColor; stroke: none; font: 700 8px system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <hyperframes-player disable-click-to-play disable-fullscreen></hyperframes-player>
+  <div id="taps"><div data-step="-1"></div><div data-step="1"></div></div>
+  <nav id="bars" aria-label="Scenes"></nav>
+  <div id="loops" role="status">
+    <span id="loop-scene" title="Looping this Scene (Shift+R)" aria-label="Looping this Scene" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l3 3-3 3"/><path d="M5 11v-1a4 4 0 0 1 4-4h10"/><path d="M8 21l-3-3 3-3"/><path d="M19 13v1a4 4 0 0 1-4 4H5"/><text x="12" y="15" text-anchor="middle">1</text></svg></span>
+    <span id="loop-story" title="Looping the Story (Shift+L)" aria-label="Looping the Story" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l3 3-3 3"/><path d="M5 11v-1a4 4 0 0 1 4-4h10"/><path d="M8 21l-3-3 3-3"/><path d="M19 13v1a4 4 0 0 1-4 4H5"/></svg></span>
+  </div>
+</div>
+<script>
+  const stops = [{"id":"intro","start":0,"end":3},{"id":"totals","start":3,"end":11.5},{"id":"busiest-month","start":11.5,"end":14.5},{"id":"categories","start":14.5,"end":25.5},{"id":"hashtags","start":25.5,"end":36.5},{"id":"events","start":36.5,"end":48.5},{"id":"top-posts","start":48.5,"end":68},{"id":"outro","start":68,"end":71}];
+  const beats = [0,3,6.5,11.5,14.5,16.5,19.5,22.5,25.5,27.5,30.5,33.5,36.5,39.5,42.5,45.5,48.5,50.5,54,57.5,61,64.5,68];
+  const HOLD_MS = 250;
+  const SHORT_SIDE = 1080;
+  const COMPOSITION = "portrait/index.html";
+  const LOOP_EARLY_S = 0.05;
+  const stage = document.getElementById("stage");
+  const player = stage.querySelector("hyperframes-player");
+  const bars = document.getElementById("bars");
+  bars.innerHTML = stops
+    .map((_, i) => `<button type="button" data-index="${i}" aria-label="Scene ${i + 1} of ${stops.length}"><span><i></i></span></button>`)
+    .join("");
+  const fills = [...bars.querySelectorAll("i")];
+
+  function stageSize(width, height, shortSide) {
+  if (!(width > 0 && height > 0)) return null;
+  const k = shortSide / Math.min(width, height);
+  return { width: Math.round(width * k), height: Math.round(height * k) };
+}
+  function loopJump(scene, t, early) {
+  return t >= scene.end - early ? scene.start : null;
+}
+
+  // The composition takes the screen's shape. The first load passes the size
+  // in the URL so the runtime reports it from the start; a later resize
+  // updates it in place, so the Story keeps playing where it was.
+  function fit() {
+    const size = stageSize(stage.clientWidth, stage.clientHeight, SHORT_SIDE);
+    if (!size) return;
+    player.setAttribute("width", size.width);
+    player.setAttribute("height", size.height);
+    if (!player.hasAttribute("src")) {
+      player.addEventListener("ready", () => player.play(), { once: true });
+      player.setAttribute("src", COMPOSITION + "?w=" + size.width + "&h=" + size.height);
+      return;
+    }
+    // The runtime reports the declared size whenever it re-sends its
+    // timeline, so keep the declaration in step with the player.
+    const root = player.iframeElement?.contentDocument?.getElementById("root");
+    if (root) Object.assign(root.dataset, size);
+  }
+  addEventListener("resize", fit);
+  fit();
+
+  const indexAt = (t) => Math.max(0, stops.findLastIndex((s) => t >= s.start - 0.001));
+
+  function show(t) {
+    const i = indexAt(t);
+    fills.forEach((f, j) => {
+      const s = stops[j];
+      const p = j < i ? 1 : j > i ? 0 : Math.min(1, (t - s.start) / (s.end - s.start));
+      f.style.transform = "scaleX(" + p + ")";
+    });
+  }
+
+  // The player reports the time only every 100ms or so, which made the bars
+  // step. Between reports, estimate it from the wall clock and redraw every
+  // frame. The estimate is capped at one report's worth of drift, and the bar
+  // never steps back on its own (only a seek moves it backwards).
+  const MAX_DRIFT_S = 0.2;
+  let clock = { t: 0, at: performance.now() };
+  let shownTime = 0;
+  function sync(t, seeked = false) {
+    clock = { t, at: performance.now() };
+    if (seeked) shownTime = t;
+  }
+  player.addEventListener("timeupdate", (e) => sync(e.detail.currentTime));
+  // Shift+R loops the Scene playing now: at its end the Story jumps back to
+  // its start. Moving to another Scene (tap, arrow, bar) loops that one
+  // instead; Shift+R again stops looping. Checked every frame against the
+  // estimated time, so the next Scene never flashes up before the jump.
+  //
+  // Shift+L loops the whole Story: at its end it starts again from the
+  // intro. A Scene loop, while on, wins (the Story never reaches its end).
+  let looping = null; // index into stops, or null
+  let loopingStory = false;
+  const story = { start: 0, end: stops[stops.length - 1].end };
+  const sceneIcon = document.getElementById("loop-scene");
+  const storyIcon = document.getElementById("loop-story");
+  const barButtons = [...bars.querySelectorAll("button")];
+  function showLoops() {
+    sceneIcon.hidden = looping === null;
+    storyIcon.hidden = !loopingStory;
+    barButtons.forEach((b, j) => b.classList.toggle("looping", j === looping));
+  }
+  function setLoop(i) {
+    looping = i;
+    showLoops();
+  }
+  function setLoopStory(on) {
+    loopingStory = on;
+    showLoops();
+  }
+
+  (function frame() {
+    const drift = player.paused ? 0 : ((performance.now() - clock.at) / 1000) * (player.playbackRate || 1);
+    const estimate = clock.t + Math.min(drift, MAX_DRIFT_S);
+    shownTime = estimate < shownTime && shownTime - estimate < MAX_DRIFT_S ? shownTime : estimate;
+    const jump =
+      looping !== null ? loopJump(stops[looping], shownTime, LOOP_EARLY_S)
+      : loopingStory ? loopJump(story, shownTime, LOOP_EARLY_S)
+      : null;
+    if (jump !== null) seekTo(jump);
+    show(shownTime);
+    requestAnimationFrame(frame);
+  })();
+
+  function seekTo(t) {
+    if (looping !== null) setLoop(indexAt(t));
+    player.seek(t); // seek() pauses the player
+    player.play();
+    sync(player.currentTime, true);
+  }
+
+  // For the dev server's live reload (dev.mjs), which puts the viewer back
+  // where they were: the time, whether it was paused, and what was looping.
+  window.__webStory = {
+    state: () => ({ t: player.currentTime, paused: player.paused, looping, loopingStory }),
+    restore({ t, paused, looping: loop, loopingStory: loopStory }) {
+      if (Number.isInteger(loop) && loop >= 0 && loop < stops.length) setLoop(loop);
+      if (loopStory === true) setLoopStory(true);
+      seekTo(t);
+      if (paused) player.pause();
+    },
+  };
+
+  // Taps step beat by beat, so inside a multi-beat Scene (Top posts, Events)
+  // they move to the next or previous post; a bar jumps to the whole Scene.
+  // Tapping back more than a second into a beat restarts that beat.
+  function go(step) {
+    const t = player.currentTime;
+    const i = Math.max(0, beats.findLastIndex((start) => t >= start - 0.001));
+    const target = step < 0 && t - beats[i] > 1 ? i : i + step;
+    if (target < beats.length) seekTo(beats[Math.max(0, target)]);
+  }
+
+  bars.addEventListener("click", (e) => {
+    const bar = e.target.closest("button");
+    if (bar) seekTo(stops[Number(bar.dataset.index)].start);
+  });
+
+  // A short tap navigates; holding pauses until release.
+  let holdTimer = null, held = false;
+  document.getElementById("taps").addEventListener("pointerdown", () => {
+    held = false;
+    holdTimer = setTimeout(() => { held = true; player.pause(); }, HOLD_MS);
+  });
+  document.getElementById("taps").addEventListener("pointerup", (e) => {
+    clearTimeout(holdTimer);
+    if (held) player.play();
+    else go(Number(e.target.dataset.step));
+  });
+  addEventListener("keydown", (e) => {
+    if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "r") {
+      e.preventDefault();
+      setLoop(looping === null ? indexAt(player.currentTime) : null);
+    }
+    if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "l") {
+      e.preventDefault();
+      setLoopStory(!loopingStory);
+    }
+    if (e.key === "ArrowRight") go(1);
+    if (e.key === "ArrowLeft") go(-1);
+    if (e.key === " ") {
+      e.preventDefault(); // or a focused Scene button would also jump
+      player.paused ? player.play() : player.pause();
+    }
+  });
+</script>
+</body>
+</html>

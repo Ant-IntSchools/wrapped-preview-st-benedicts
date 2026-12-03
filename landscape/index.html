@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en-GB">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, height=1080" />
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/hyperframe.runtime.js"></script>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; }
+  #root { position: relative; width: 100vw; height: 100vh; overflow: hidden;
+    background: #111; color: #f5f5f5; font-family: system-ui, sans-serif; }
+  .scene { position: absolute; inset: 0; }
+  .beat { position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 2.2vmin; padding: 9vmin;
+    box-sizing: border-box; text-align: center; overflow-wrap: break-word; }
+  .beat.later { visibility: hidden; }
+  h1 { font-size: 11vmin; margin: 0; line-height: 1.05; max-width: 100%; }
+  h2 { font-size: 6.7vmin; margin: 0; }
+  h2 span { opacity: 0.5; font-weight: 400; }
+  .post-title { font-size: 5.2vmin; line-height: 1.15; max-width: min(80vw, 76vh); }
+  p { font-size: 4.4vmin; margin: 0; }
+  .kicker { text-transform: uppercase; letter-spacing: 0.1em; opacity: 0.7; }
+  .photo { width: min(80vw, 76vh); height: min(56vh, 100vw); flex-shrink: 1; min-height: 0;
+    object-fit: cover; border-radius: 2.2vmin; }
+  .missing { background: #333; }
+  .collage { position: absolute; inset: 0; display: grid; gap: 0.75vmin; opacity: 0.6;
+    grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
+  @media (min-aspect-ratio: 1/1) { .collage { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+  .tile { width: 100%; height: 100%; object-fit: cover; }
+  .ticker, .slot { font-variant-numeric: tabular-nums; }
+  .slot { display: inline-flex; line-height: 1; }
+  /* A reel shows one 1.3em cell; the faded edges make it read as a drum. */
+  .reel { display: inline-block; height: 1.3em; overflow: hidden;
+    -webkit-mask-image: linear-gradient(transparent, #000 10%, #000 90%, transparent);
+    mask-image: linear-gradient(transparent, #000 10%, #000 90%, transparent); }
+  .slot > span:not(.reel) { align-self: center; }
+  .strip { display: flex; flex-direction: column; }
+  .strip > span { height: 1.3em; display: flex; align-items: center; justify-content: center; }
+  .item-collage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-aspect-ratio: 1/1) { .item-collage { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .over { position: relative; background: #111c; padding: 1.5vmin 3vmin; border-radius: 1.5vmin; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="wrapped" data-start="0"
+  data-duration="71" data-width="1920" data-height="1080">
+<section id="intro" class="clip scene" data-start="0"
+  data-duration="3" data-track-index="1">
+  <div id="intro-1" class="beat intro"><p class="reveal kicker">2026 Wrapped</p><h1 class="reveal">St Benedict&#39;s School</h1></div>
+</section>
+<section id="totals" class="clip scene" data-start="3"
+  data-duration="8.5" data-track-index="1">
+  <div id="totals-1" class="beat posts"><h2 class="reveal">You posted</h2><h1 class="reveal"><span class="slot" aria-label="344"><span class="reel" aria-hidden="true"><span class="strip" data-digit="3"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span></span><span class="reel" aria-hidden="true"><span class="strip" data-digit="4"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span></span><span class="reel" aria-hidden="true"><span class="strip" data-digit="4"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span></span></span></h1>
+        <h2 class="reveal">times</h2></div>
+  <div id="totals-2" class="beat likes later"><h2 class="reveal">And got</h2><h1 class="reveal"><span class="ticker" data-to="20657" aria-label="20,657">0</span></h1>
+        <h2 class="reveal">Likes</h2></div>
+</section>
+<section id="busiest-month" class="clip scene" data-start="11.5"
+  data-duration="3" data-track-index="1">
+  <div id="busiest-month-1" class="beat busiest-month"><div class="backdrop collage"><img class="tile" src="media/DWgLc7qFIMP-1.jpg" alt="" /><img class="tile" src="media/DWZNRU1CS8K-1.jpg" alt="" /><img class="tile" src="media/DWHQpbij-DI-1.jpg" alt="" /><img class="tile" src="media/DVnh__DlgrL-1.jpg" alt="" /><img class="tile" src="media/DV0Z6KkFP41-1.jpg" alt="" /><img class="tile" src="media/DV1vrxripVE-1.jpg" alt="" /><img class="tile" src="media/DVd_GmKGtVC-1.jpg" alt="" /><img class="tile" src="media/DVq9oYuGkcM-1.jpg" alt="" /><img class="tile" src="media/DVyi4w0GoE6-1.jpg" alt="" /><img class="tile" src="media/DVbcP11jvj0-1.jpg" alt="" /><img class="tile" src="media/DWZQep-lGYP-1.jpg" alt="" /><img class="tile" src="media/DWjLulBFKs8-1.jpg" alt="" /></div><div class="reveal over"><p class="kicker">Busiest month</p>
+        <h1>March</h1><p>41 posts</p></div></div>
+</section>
+<section id="categories" class="clip scene" data-start="14.5"
+  data-duration="11" data-track-index="1">
+  <div id="categories-1" class="beat categories-title"><p class="reveal kicker">You posted most about</p>
+        <h1 class="reveal">Your Top 3</h1></div>
+  <div id="categories-2" class="beat category later"><div class="backdrop collage item-collage"><img class="tile" src="media/DXcKDFyjuDy-1.jpg" alt="" /><img class="tile" src="media/DdHHBzcDCbV-1.jpg" alt="" /><img class="tile" src="media/DYUDLVdHMkg-1.jpg" alt="" /><img class="tile" src="media/DYC4nsHmvn-1.jpg" alt="" /><img class="tile" src="media/DWlU_q6lVsr-1.jpg" alt="" /><img class="tile" src="media/DaVHq5ZmghF-1.jpg" alt="" /></div><div class="reveal over"><p class="kicker">#3</p>
+        <h1 style="font-size: min(11vmin, calc(140vw / 5))">Sport</h1></div></div>
+  <div id="categories-3" class="beat category later"><div class="backdrop collage item-collage"><img class="tile" src="media/Ddt8rCulxDz-1.jpg" alt="" /><img class="tile" src="media/DbF03cTjPdD-1.jpg" alt="" /><img class="tile" src="media/DafrQ4xGhTj-1.jpg" alt="" /><img class="tile" src="media/DdeEWoLl8WL-1.jpg" alt="" /><img class="tile" src="media/DbN-uWemnfu-1.jpg" alt="" /><img class="tile" src="media/DbYEMIMmt6z-1.jpg" alt="" /></div><div class="reveal over"><p class="kicker">#2</p>
+        <h1 style="font-size: min(11vmin, calc(140vw / 22))">Admissions &#38; Open Days</h1></div></div>
+  <div id="categories-4" class="beat category later"><div class="backdrop collage item-collage"><img class="tile" src="media/DYzl8G0FsGj-1.jpg" alt="" /><img class="tile" src="media/Db-6BdHlu4g-1.jpg" alt="" /><img class="tile" src="media/DadN6K5msB5-1.jpg" alt="" /><img class="tile" src="media/DZhZ5owEk8b-1.jpg" alt="" /><img class="tile" src="media/DcQ3YX4nD5n-1.jpg" alt="" /><img class="tile" src="media/DaS0_vJGlVH-1.jpg" alt="" /></div><div class="reveal over"><p class="kicker">#1</p>
+        <h1 style="font-size: min(11vmin, calc(140vw / 12))">Achievements</h1></div></div>
+</section>
+<section id="hashtags" class="clip scene" data-start="25.5"
+  data-duration="11" data-track-index="1">
+  <div id="hashtags-1" class="beat hashtags-title"><p class="reveal kicker">Your</p>
+        <h1 class="reveal">Top 3 Hashtags</h1></div>
+  <div id="hashtags-2" class="beat hashtag later"><div class="backdrop collage item-collage"><img class="tile" src="media/DU0yNjckj8M-1.jpg" alt="" /><img class="tile" src="media/DY_7h2TFBwW-1.jpg" alt="" /><img class="tile" src="media/De631Kql0Ix-1.jpg" alt="" /><img class="tile" src="media/DWPA59aGFgo-1.jpg" alt="" /><img class="tile" src="media/DVEBHpgjAyv-1.jpg" alt="" /><img class="tile" src="media/DU20hgJDIxq-1.jpg" alt="" /></div><div class="reveal over"><p class="kicker">#3</p>
+        <h1 style="font-size: min(11vmin, calc(140vw / 18))">#WestLondonSchools</h1><p>47 posts</p></div></div>
+  <div id="hashtags-3" class="beat hashtag later"><div class="backdrop collage item-collage"><img class="tile" src="media/DXZlKpqkqog-1.jpg" alt="" /><img class="tile" src="media/DVBcXR0ljfU-1.jpg" alt="" /><img class="tile" src="media/DUTNBCQDL0W-1.jpg" alt="" /><img class="tile" src="media/DUn6RZ2moV7-1.jpg" alt="" /><img class="tile" src="media/DVTJSIUjMNf-1.jpg" alt="" /><img class="tile" src="media/DXZXfp8Gmu8-1.jpg" alt="" /></div><div class="reveal over"><p class="kicker">#2</p>
+        <h1 style="font-size: min(11vmin, calc(140vw / 18))">#IndependentSchool</h1><p>63 posts</p></div></div>
+  <div id="hashtags-4" class="beat hashtag later"><div class="backdrop collage item-collage"><img class="tile" src="media/DYFPuaHjYM1-1.jpg" alt="" /><img class="tile" src="media/DUtRmFEFGJm-1.jpg" alt="" /><img class="tile" src="media/DYAGLIMGqIo-1.jpg" alt="" /><img class="tile" src="media/DXMnygYDpb1-1.jpg" alt="" /><img class="tile" src="media/DYowedelgdq-1.jpg" alt="" /><img class="tile" src="media/Dc1HFuGjDL9-1.jpg" alt="" /></div><div class="reveal over"><p class="kicker">#1</p>
+        <h1 style="font-size: min(11vmin, calc(140vw / 18))">#StBenedictsSchool</h1><p>288 posts</p></div></div>
+</section>
+<section id="events" class="clip scene" data-start="36.5"
+  data-duration="12" data-track-index="1">
+  <div id="events-1" class="beat events-collage"><div class="backdrop collage"><img class="tile" src="media/DUs89wNDITa-1.jpg" alt="" /><img class="tile" src="media/DV5jcX5mg8V-1.jpg" alt="" /><img class="tile" src="media/DV-0Bq9lV85-1.jpg" alt="" /><img class="tile" src="media/DWHGrDdjFCu-1.jpg" alt="" /><img class="tile" src="media/DWvoJLnlAh7-1.jpg" alt="" /><img class="tile" src="media/DXJ95xwkiOj-1.jpg" alt="" /><img class="tile" src="media/DXeYLx1jntT-1.jpg" alt="" /><img class="tile" src="media/DfeYqT_F11u-1.jpg" alt="" /></div>
+        <p class="reveal kicker over"> Some moments from the year</p></div>
+  <div id="events-2" class="beat event-highlight later"><img class="reveal photo" src="media/DXJ95xwkiOj-1.jpg" alt="" /><p class="reveal kicker">Easter</p>
+        <p class="reveal">99 likes</p></div>
+  <div id="events-3" class="beat event-highlight later"><img class="reveal photo" src="media/DfeYqT_F11u-1.jpg" alt="" /><p class="reveal kicker">Diwali</p>
+        <p class="reveal">80 likes</p></div>
+  <div id="events-4" class="beat event-highlight later"><img class="reveal photo" src="media/DUs89wNDITa-1.jpg" alt="" /><p class="reveal kicker">Valentine&#39;s Day</p>
+        <p class="reveal">48 likes</p></div>
+</section>
+<section id="top-posts" class="clip scene" data-start="48.5"
+  data-duration="19.5" data-track-index="1">
+  <div id="top-posts-1" class="beat top-posts-title"><p class="reveal kicker">Your</p>
+        <h1 class="reveal">Top 5 Posts</h1></div>
+  <div id="top-posts-2" class="beat top-post later"><p class="reveal kicker">#5</p>
+        <h2 class="reveal post-title">New Assistant Head Appointed</h2><img class="reveal photo" src="media/DUtRmFEFGJm-1.jpg" alt="" />
+        <p class="reveal">275 likes</p></div>
+  <div id="top-posts-3" class="beat top-post later"><p class="reveal kicker">#4</p>
+        <h2 class="reveal post-title">Year 13 Final Day</h2><img class="reveal photo" src="media/DYFPuaHjYM1-1.jpg" alt="" />
+        <p class="reveal">351 likes</p></div>
+  <div id="top-posts-4" class="beat top-post later"><p class="reveal kicker">#3</p>
+        <h2 class="reveal post-title">Outstanding A Level Results</h2><img class="reveal photo" src="media/Db-6BdHlu4g-1.jpg" alt="" />
+        <p class="reveal">363 likes</p></div>
+  <div id="top-posts-5" class="beat top-post later"><p class="reveal kicker">#2</p>
+        <h2 class="reveal post-title">Celebrating Mr Thomas Retirement</h2><img class="reveal photo" src="media/DXcKDFyjuDy-1.jpg" alt="" />
+        <p class="reveal">435 likes</p></div>
+  <div id="top-posts-6" class="beat top-post later"><p class="reveal kicker">#1</p>
+        <h2 class="reveal post-title">Gold Duke of Edinburgh Award</h2><img class="reveal photo" src="media/DYzl8G0FsGj-1.jpg" alt="" />
+        <p class="reveal">755 likes</p></div>
+</section>
+<section id="outro" class="clip scene" data-start="68"
+  data-duration="3" data-track-index="1">
+  <div id="outro-1" class="beat outro"><p class="reveal">St Benedict&#39;s School</p><h1 class="reveal">Thank you</h1><h2 class="reveal">From Interactive Schools</h2><p class="reveal">2026</p></div>
+</section>
+</div>
+<script>
+  // The Web story asks for the viewer's screen shape; the renderer passes nothing.
+  (() => {
+    const q = new URLSearchParams(location.search);
+    const w = Math.round(Number(q.get("w"))), h = Math.round(Number(q.get("h")));
+    if (w > 0 && h > 0) Object.assign(document.getElementById("root").dataset, { width: w, height: h });
+  })();
+</script>
+<script>
+  function tickerValue(n, q) {
+  if (q >= 1) return n;
+  return Math.max(0, Math.floor(n + 1 - Math.pow(n + 1, 1 - q)));
+}
+  window.__timelines = window.__timelines || {};
+  const tl = gsap.timeline({ paused: true });
+  tl.from("#intro-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 0.15);
+  tl.from("#totals-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 3.15);
+  document.querySelectorAll("#totals-1 .strip").forEach((strip, i) => {
+    const land = 20 + Number(strip.dataset.digit);
+    tl.fromTo(strip, { yPercent: 0 }, { yPercent: -100 * land / 30,
+      duration: 2.3 + i * 0.18, ease: "power4.out" }, 3.5);
+  });
+  tl.to("#totals-1", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 6.2);
+  tl.set("#totals-2", { visibility: "visible" }, 6.5);
+  tl.from("#totals-2 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 6.65);
+  document.querySelectorAll("#totals-2 .ticker").forEach((el) => {
+    const to = Number(el.dataset.to), p = { q: 0 }, fmt = new Intl.NumberFormat("en-GB");
+    tl.to(p, { q: 1, duration: 3, ease: "power1.out",
+      onUpdate: () => { el.textContent = fmt.format(tickerValue(to, p.q)); } }, 7);
+  });
+  tl.from("#busiest-month-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 11.65);
+  tl.from("#busiest-month-1 .backdrop", { opacity: 0, duration: 0.8, ease: "power2.out" }, 11.5);
+  tl.from("#categories-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 14.65);
+  tl.to("#categories-1", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 16.2);
+  tl.set("#categories-2", { visibility: "visible" }, 16.5);
+  tl.from("#categories-2 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 16.65);
+  tl.from("#categories-2 .backdrop", { opacity: 0, duration: 0.8, ease: "power2.out" }, 16.5);
+  tl.to("#categories-2", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 19.2);
+  tl.set("#categories-3", { visibility: "visible" }, 19.5);
+  tl.from("#categories-3 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 19.65);
+  tl.from("#categories-3 .backdrop", { opacity: 0, duration: 0.8, ease: "power2.out" }, 19.5);
+  tl.to("#categories-3", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 22.2);
+  tl.set("#categories-4", { visibility: "visible" }, 22.5);
+  tl.from("#categories-4 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 22.65);
+  tl.from("#categories-4 .backdrop", { opacity: 0, duration: 0.8, ease: "power2.out" }, 22.5);
+  tl.from("#hashtags-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 25.65);
+  tl.to("#hashtags-1", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 27.2);
+  tl.set("#hashtags-2", { visibility: "visible" }, 27.5);
+  tl.from("#hashtags-2 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 27.65);
+  tl.from("#hashtags-2 .backdrop", { opacity: 0, duration: 0.8, ease: "power2.out" }, 27.5);
+  tl.to("#hashtags-2", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 30.2);
+  tl.set("#hashtags-3", { visibility: "visible" }, 30.5);
+  tl.from("#hashtags-3 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 30.65);
+  tl.from("#hashtags-3 .backdrop", { opacity: 0, duration: 0.8, ease: "power2.out" }, 30.5);
+  tl.to("#hashtags-3", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 33.2);
+  tl.set("#hashtags-4", { visibility: "visible" }, 33.5);
+  tl.from("#hashtags-4 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 33.65);
+  tl.from("#hashtags-4 .backdrop", { opacity: 0, duration: 0.8, ease: "power2.out" }, 33.5);
+  tl.from("#events-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 36.65);
+  tl.from("#events-1 .backdrop", { opacity: 0, duration: 0.8, ease: "power2.out" }, 36.5);
+  tl.to("#events-1", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 39.2);
+  tl.set("#events-2", { visibility: "visible" }, 39.5);
+  tl.from("#events-2 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 39.65);
+  tl.to("#events-2", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 42.2);
+  tl.set("#events-3", { visibility: "visible" }, 42.5);
+  tl.from("#events-3 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 42.65);
+  tl.to("#events-3", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 45.2);
+  tl.set("#events-4", { visibility: "visible" }, 45.5);
+  tl.from("#events-4 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 45.65);
+  tl.from("#top-posts-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 48.65);
+  tl.to("#top-posts-1", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 50.2);
+  tl.set("#top-posts-2", { visibility: "visible" }, 50.5);
+  tl.from("#top-posts-2 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 50.65);
+  tl.to("#top-posts-2", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 53.7);
+  tl.set("#top-posts-3", { visibility: "visible" }, 54);
+  tl.from("#top-posts-3 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 54.15);
+  tl.to("#top-posts-3", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 57.2);
+  tl.set("#top-posts-4", { visibility: "visible" }, 57.5);
+  tl.from("#top-posts-4 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 57.65);
+  tl.to("#top-posts-4", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 60.7);
+  tl.set("#top-posts-5", { visibility: "visible" }, 61);
+  tl.from("#top-posts-5 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 61.15);
+  tl.to("#top-posts-5", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 64.2);
+  tl.set("#top-posts-6", { visibility: "visible" }, 64.5);
+  tl.from("#top-posts-6 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 64.65);
+  tl.from("#outro-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 68.15);
+  tl.set({}, {}, 71);
+  window.__timelines.wrapped = tl;
+</script>
+</body>
+</html>
