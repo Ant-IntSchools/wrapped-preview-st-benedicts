@@ -1,14 +1,35 @@
 <!doctype html>
 <html lang="en-GB">
-<head><meta name="robots" content="noindex,nofollow">
+<head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=1080, height=1920" />
 <script src="vendor/gsap.min.js"></script>
 <script src="vendor/hyperframe.runtime.js"></script>
+<script src="vendor/backdrop-gl.js"></script>
 <style>
-  html, body { margin: 0; height: 100%; background: #111; }
+  /* Gelion, the design's face, for every word on the page; where it isn't
+     installed, system-ui stands in. */
+  @font-face { font-family: Gelion; font-weight: 400; src: local("Gelion Regular"), local("Gelion-Regular"); }
+  @font-face { font-family: Gelion; font-weight: 500; src: local("Gelion Medium"), local("Gelion-Medium"); }
+  @font-face { font-family: Gelion; font-weight: 600; src: local("Gelion SemiBold"), local("Gelion-SemiBold"); }
+  @font-face { font-family: Gelion; font-weight: 700; src: local("Gelion Bold"), local("Gelion-Bold"); }
+  html, body { margin: 0; height: 100%; background: #192533; }
   #root { position: relative; width: 100vw; height: 100vh; overflow: hidden;
-    background: #111; color: #f5f5f5; font-family: system-ui, sans-serif; }
+    background: #192533; color: #f5f5f5; font-family: Gelion, system-ui, sans-serif; }
+  /* The Backdrop: the still shows only when the waves can't be drawn. */
+  #backdrop, #backdrop > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .backdrop-still { object-fit: cover; }
+  #backdrop.no-gl .backdrop-waves { display: none; }
+  .backdrop-grain { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); background-size: 256px 256px; opacity: 0.14; mix-blend-mode: overlay; }
+  /* Moving grain is for the Web story only: in a video it would bloat the file (ADR 0005). */
+  #backdrop.grain-live .backdrop-grain { animation: grain 0.8s steps(1) infinite; }
+  @keyframes grain {
+    0% { background-position: 0 0; } 12.5% { background-position: -37px 61px; }
+    25% { background-position: 83px -19px; } 37.5% { background-position: -101px -77px; }
+    50% { background-position: 53px 113px; } 62.5% { background-position: -13px -131px; }
+    75% { background-position: 127px 29px; } 87.5% { background-position: -71px 97px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #backdrop.grain-live .backdrop-grain { animation: none; } }
   .scene { position: absolute; inset: 0; }
   .beat { position: absolute; inset: 0; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 2.2vmin; padding: 9vmin;
@@ -23,10 +44,22 @@
   .photo { width: min(80vw, 76vh); height: min(56vh, 100vw); flex-shrink: 1; min-height: 0;
     object-fit: cover; border-radius: 2.2vmin; }
   .missing { background: #333; }
-  .collage { position: absolute; inset: 0; display: grid; gap: 0.75vmin; opacity: 0.6;
-    grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
-  @media (min-aspect-ratio: 1/1) { .collage { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-  .tile { width: 100%; height: 100%; object-fit: cover; }
+  /* A Collage's photo cards (scatter.mjs): centre (x, y) and side (s) in vmin
+     from the screen's centre, tilt (r) in degrees, for the orientation. */
+  .collage { position: absolute; inset: 0; overflow: hidden; }
+  .card { --x: var(--xl); --y: var(--yl); --s: var(--sl); --r: var(--rl);
+    position: absolute; left: 50%; top: 50%; width: calc(var(--s) * 1vmin); height: calc(var(--s) * 1vmin);
+    translate: calc(var(--x) * 1vmin - 50%) calc(var(--y) * 1vmin - 50%); rotate: calc(var(--r) * 1deg);
+    object-fit: cover; border-radius: 1.48vmin; box-shadow: 0 1.11vmin 3.33vmin rgba(0, 0, 0, 0.45); }
+  @media (max-aspect-ratio: 1/1) { .card { --x: var(--xp); --y: var(--yp); --s: var(--sp); --r: var(--rp); } }
+  /* A polaroid --w wide: a square photo inset 6%, the caption in the deep
+     bottom margin, the whole 0.84 as wide as it is tall; tilted by --tilt. */
+  .polaroid { --w: min(70vmin, 62vh); width: var(--w); aspect-ratio: 0.84; margin: 0; box-sizing: border-box;
+    display: flex; flex-direction: column; flex-shrink: 0; padding: calc(var(--w) * 0.06) calc(var(--w) * 0.06) 0;
+    background: #fbfaf6; border-radius: 0.37vmin; box-shadow: 0 1.11vmin 3.33vmin rgba(0, 0, 0, 0.45); rotate: var(--tilt, 0deg); }
+  .polaroid-photo { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; flex-shrink: 0; }
+  .polaroid figcaption { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; white-space: nowrap; color: #1c2b3c; font-size: calc(var(--w) * 0.075); font-weight: 500; line-height: 1; }
   .ticker, .slot { font-variant-numeric: tabular-nums; }
   .slot { display: inline-flex; line-height: 1; }
   /* A reel shows one 1.3em cell; the faded edges make it read as a drum. */
@@ -36,86 +69,206 @@
   .slot > span:not(.reel) { align-self: center; }
   .strip { display: flex; flex-direction: column; }
   .strip > span { height: 1.3em; display: flex; align-items: center; justify-content: center; }
-  .item-collage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  @media (min-aspect-ratio: 1/1) { .item-collage { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  .over { position: relative; background: #111c; padding: 1.5vmin 3vmin; border-radius: 1.5vmin; }
+  /* Intro, from the Figma "1 - Title" frame (1920x1080, so 1px = 1/10.8 vmin). */
+  .intro { font-weight: 700; gap: 1.85vmin; color: #fff; }
+  .intro h1 { font-size: 8.33vmin; line-height: 1; }
+  .intro p { font-size: 3.7vmin; line-height: 1; }
+  .intro .kicker { font-size: 3.33vmin; letter-spacing: 0.02em; color: #e4e7e9; opacity: 0.5; }
+  .brand { position: absolute; inset: 0; pointer-events: none; }
+  .brand-crest { position: absolute; top: 6.57vmin; left: 5.19vmin; width: 6.39vmin; height: 7.31vmin; }
+  .brand .brand-sprx { position: absolute; top: 6.57vmin; right: 2.91vmin; display: flex;
+    align-items: flex-start; gap: 0.65vmin; font-size: 2.22vmin; }
+  .brand-sprx span { margin-top: 1.11vmin; }
+  .brand-sprx img { width: 15.33vmin; height: 5.93vmin; }
+  .brand-wordmark { position: absolute; bottom: 3.89vmin; left: 50%; transform: translateX(-50%);
+    width: 29.24vmin; height: 4.44vmin; }
+  /* Beats from the Figma frames (FIGMA_BEATS), same scale as the Intro
+     (1920x1080, so 1px = 1/10.8 vmin): Subtitle 36px Medium, H1 80px Bold. */
+  .figma { font-weight: 700; gap: 1.48vmin; color: #fff; }
+  .figma .kicker { font-size: 3.33vmin; font-weight: 500; letter-spacing: 0.02em; line-height: 1; opacity: 0.7; }
+  .figma h1 { font-size: 7.41vmin; line-height: 1; }
+  .figma h2 { font-size: 5.56vmin; line-height: 1; }
+  /* Narrow enough to sit inside the clearing its Collage leaves (scatter.mjs WORDS_HALF_VMIN). */
+  .events-collage h1 { max-width: 80vmin; }
+  .outro h2 { font-size: 4.35vmin; }
+  /* "Learn More" (84:998): Verdigris pill, Navy SemiBold 28px label. Out of
+     the flow, so the words stay centred as in the frame (and outranks the
+     .figma rule that sets the words relative); centred with the
+     translate property, as the reveal tweens transform. */
+  .outro.figma .learn-more { position: absolute; left: 50%; top: calc(50% + 22.36vmin);
+    translate: -50% -50%; width: 23.7vmin; height: 5.93vmin;
+    display: flex; align-items: center; justify-content: center; border-radius: 2.965vmin;
+    background: #7fc9c7; color: #1c2b3c; font-size: 2.59vmin; font-weight: 600; line-height: 1;
+    letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; }
+  /* Posts and Likes: "Layout" (node 42:842) and "2b - Likes" (42:847), a
+     170px number. The reels and the word share one centre line, so their
+     baselines meet. */
+  :is(.posts, .likes) h1 { font-size: 15.74vmin; display: flex; align-items: center;
+    justify-content: center; gap: 0.25em; }
+  .posts h1 > span:last-child { line-height: 1.3em; }
+  /* Gelion's own figures, as in the design: its tabular ones have a dotted
+     zero and wide gaps. A slot reel is as wide as its widest digit anyway. */
+  .figma :is(.ticker, .slot) { font-variant-numeric: normal; }
+  /* The words paint in front of the layer behind them (Flythrough,
+     Reactions, Collage), which is its own flat layer underneath, so Chrome
+     never depth-sorts its pictures with them. */
+  .figma > :not(.fade-layer, .reactions) { position: relative; z-index: 1; }
+  /* Most Posted About: "4 - Most Posted About" (42:441), "4c - #1" (42:592),
+     the question (42:914) and the reveal (42:927). The name sits in the
+     clearing its Collage's cards leave around it. */
+  .category-box { display: flex; flex-direction: column; gap: 0.93vmin; max-width: 100%; }
+  .favourite-category h1 { font-size: 9.26vmin; }
+  .favourite-category h2 { font-size: 4.63vmin; }
+  /* Reactions (reactions.mjs): hearts in vmin from the centre, laid out for
+     the screen's orientation. The timeline drives --pop (scale), --rise,
+     --sway and --fade; until a heart pops it is hidden. */
+  .reactions { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .reaction { --x: var(--xl); --y: var(--yl); --pop: 0; --rise: 0; --sway: 0; --fade: 1;
+    position: absolute; left: 50%; top: 50%; width: calc(var(--w) * 1vmin); height: calc(var(--h) * 1vmin);
+    margin: calc(var(--h) * -0.5vmin) 0 0 calc(var(--w) * -0.5vmin);
+    transform: translate(calc((var(--x) + var(--dx) * var(--sway) * 2.5) * 1vmin),
+      calc((var(--y) - var(--rise) * 14) * 1vmin)) scale(var(--pop));
+    opacity: calc(min(var(--pop), 1) * var(--fade)); }
+  @media (max-aspect-ratio: 1/1) { .reaction { --x: var(--xp); --y: var(--yp); } }
+  /* The Flythrough (flythrough.mjs): the camera sits 800vmin in
+     front of the z = 0 plane (a long lens); x, y and z are vmin from the
+     centre, x and y laid out for the screen's orientation, around the words.
+     A tile stops at the near point (hidden by then), never reaching the camera. */
+  .fly { --x: var(--xl); --y: var(--yl); }
+  @media (max-aspect-ratio: 1/1) { .fly { --x: var(--xp); --y: var(--yp); } }
+  .flythrough { position: absolute; inset: 0; z-index: 0; isolation: isolate; overflow: hidden;
+    perspective: 800vmin; }
+  .fly { position: absolute; left: 50%; top: 50%; width: 16vmin; height: 16vmin;
+    margin: -8vmin 0 0 -8vmin; object-fit: cover; border-radius: 1vmin;
+    transform: translate3d(calc(var(--x) * 1vmin), calc(var(--y) * 1vmin), calc(min(var(--z), 267) * 1vmin));
+    opacity: calc(clamp(0, calc((var(--z) + 267) / 40), 1) * (0.2 + 0.8 * clamp(0, calc((var(--z) + 227) / 227), 1)) * clamp(0, calc((267 - var(--z)) / 45), 1)); backface-visibility: hidden; }
+  /* Top posts: the title "7 - Top 5 Posts" (Figma 42:528), and "7c - #3",
+     "7d - #2", "7e - #1" (42:499, 42:507, 42:515): the head (Subtitle 36px,
+     H2 40px Bold), a 332x474 card with 24px corners, then the likes (40px
+     Medium). */
+  .top-post { gap: 1.48vmin; }
+  .post-head { display: flex; flex-direction: column; gap: 1.48vmin; padding: 0.93vmin; max-width: 100%; }
+  .top-post h2 { font-size: 3.7vmin; }
+  .post-likes { font-size: 3.7vmin; font-weight: 500; line-height: 1; }
+  /* The deck: each card goes from (x0, y0, r0, o0) to (x1, y1, r1, o1) as the
+     timeline takes --t (place) and --f (opacity) from 0 to 1 (DECK); --gone 1
+     hides it at a handover.
+     The individual translate and rotate leave transform free for the toss. */
+  .deck { position: relative; width: 30.74vmin; height: 43.89vmin; flex-shrink: 0; }
+  .deck-card { --t: 0; --f: 0; --gone: 0; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+    border-radius: 2.22vmin;
+    translate: calc((var(--x0) + (var(--x1) - var(--x0)) * var(--t)) * 1vmin) calc((var(--y0) + (var(--y1) - var(--y0)) * var(--t)) * 1vmin);
+    rotate: calc((var(--r0) + (var(--r1) - var(--r0)) * var(--t)) * 1deg);
+    opacity: calc((var(--o0) + (var(--o1) - var(--o0)) * var(--f)) * (1 - var(--gone))); }
+  /* A playing card keeps its own layer while it moves, and the video rounds
+     its own corners: a rotated video clipped by its parent is redrawn
+     through a mask on every frame, which made the toss stutter. */
+  .deck-card.playing { will-change: transform, translate, rotate, opacity; background: center / cover no-repeat; }
+  .reel-video { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+  /* Cheers (reactions.mjs): each emoji waits just below the screen, in its
+     lane (vmin from the centre); the timeline drives --rise, --sway, --fade. */
+  .cheer { --x: var(--xl); --k: 1; --rise: 0; --sway: 0; --fade: 1; position: absolute; left: 50%; top: 100%;
+    font-size: calc(var(--s) * var(--k) * 1vmin); line-height: 1; font-weight: 700;
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    transform: translate(calc(-50% + (var(--x) + var(--dx) * var(--sway) * 2) * 1vmin),
+      calc(var(--rise) * -75vh)); opacity: var(--fade); }
+  /* Portrait's side lanes are narrow: smaller emoji, so they don't crowd. */
+  @media (max-aspect-ratio: 1/1) { .cheer { --x: var(--xp); --k: 0.75; } }
+  .over { position: relative; }
 </style>
 </head>
 <body>
 <div id="root" data-composition-id="wrapped" data-start="0"
-  data-duration="71" data-width="1080" data-height="1920">
+  data-duration="70" data-width="1080" data-height="1920">
+<div id="backdrop" aria-hidden="true"><img class="backdrop-still" src="media/backdrop-still.jpg" alt="" /><canvas class="backdrop-waves"></canvas><div class="backdrop-grain"></div></div>
 <section id="intro" class="clip scene" data-start="0"
   data-duration="3" data-track-index="1">
-  <div id="intro-1" class="beat intro"><p class="reveal kicker">2026 Wrapped</p><h1 class="reveal">St Benedict&#39;s School</h1></div>
+  <div id="intro-1" class="beat intro"><div class="fade-layer brand">
+        <img class="brand-crest" src="media/brand/intschools-hexagon.png" alt="Interactive Schools" />
+        <p class="brand-sprx"><span>powered by</span><img src="media/brand/sprx-logo.svg" alt="SprX" /></p>
+        <img class="brand-wordmark" src="media/brand/interactiveschools-wordmark.svg" alt="" />
+      </div><p class="reveal kicker">2026 Stories Wrapped</p><h1 class="reveal">The Madeira School</h1>
+        <p class="reveal">A whole year of stories. A whole lot to celebrate.</p></div>
 </section>
 <section id="totals" class="clip scene" data-start="3"
-  data-duration="8.5" data-track-index="1">
-  <div id="totals-1" class="beat posts"><h2 class="reveal">You posted</h2><h1 class="reveal"><span class="slot" aria-label="344"><span class="reel" aria-hidden="true"><span class="strip" data-digit="3"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span></span><span class="reel" aria-hidden="true"><span class="strip" data-digit="4"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span></span><span class="reel" aria-hidden="true"><span class="strip" data-digit="4"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span></span></span></h1>
-        <h2 class="reveal">times</h2></div>
-  <div id="totals-2" class="beat likes later"><h2 class="reveal">And got</h2><h1 class="reveal"><span class="ticker" data-to="20657" aria-label="20,657">0</span></h1>
-        <h2 class="reveal">Likes</h2></div>
+  data-duration="10" data-track-index="1">
+  <div id="totals-1" class="beat posts figma"><div class="fade-layer flythrough" aria-hidden="true"><img class="fly" src="media/DXkF3-lmm4I-1.jpg" alt="" data-z0="-1000" data-z1="-250" style="--xl: 73.6; --yl: -27.4; --xp: 17.2; --yp: 84.5; --z: -1000" /><img class="fly" src="media/DVIFIbYk1Gw-1.jpg" alt="" data-z0="-967" data-z1="-217" style="--xl: -59.7; --yl: -38.5; --xp: 29.7; --yp: -34; --z: -967" /><img class="fly" src="media/DcbajFXnMT8-1.jpg" alt="" data-z0="-934" data-z1="-184" style="--xl: 79.2; --yl: 15.4; --xp: -20.3; --yp: 64.7; --z: -934" /><img class="fly" src="media/DcV-M4ajW0d-2.jpg" alt="" data-z0="-901" data-z1="-151" style="--xl: 34.7; --yl: 37.7; --xp: -45.3; --yp: -53.8; --z: -901" /><img class="fly" src="media/DeS3n08F0C3-1.jpg" alt="" data-z0="-868" data-z1="-118" style="--xl: -76.4; --yl: -40.1; --xp: 45.3; --yp: 45; --z: -868" /><img class="fly" src="media/DXcHdncDns8-1.jpg" alt="" data-z0="-835" data-z1="-85" style="--xl: 68.1; --yl: 45.1; --xp: 20.3; --yp: -73.5; --z: -835" /><img class="fly" src="media/DU0kSrlD6HN-1.jpg" alt="" data-z0="-802" data-z1="-52" style="--xl: -65.3; --yl: 34; --xp: -29.7; --yp: 77.9; --z: -802" /><img class="fly" src="media/Dem4nVoFG9k-1.jpg" alt="" data-z0="-769" data-z1="-19" style="--xl: -2.8; --yl: 41.4; --xp: -17.2; --yp: -40.6; --z: -769" /><img class="fly" src="media/DXK6_NUDpLs-1.jpg" alt="" data-z0="-736" data-z1="14" style="--xl: 19.4; --yl: -36.4; --xp: 7.8; --yp: 58.2; --z: -736" /><img class="fly" src="media/DeYAP1MFBkT-1.jpg" alt="" data-z0="-703" data-z1="47" style="--xl: -69.4; --yl: 19.1; --xp: 39.1; --yp: -60.4; --z: -703" /><img class="fly" src="media/DXukqcokded-1.jpg" alt="" data-z0="-670" data-z1="80" style="--xl: 75; --yl: -14.2; --xp: -10.9; --yp: 38.4; --z: -670" /><img class="fly" src="media/DfPXVapjrm6-1.jpg" alt="" data-z0="-637" data-z1="113" style="--xl: -36.1; --yl: 36.4; --xp: -35.9; --yp: -80.1; --z: -637" /><img class="fly" src="media/DeFR1XKhvKt-2.jpg" alt="" data-z0="-604" data-z1="146" style="--xl: -80.6; --yl: -30.2; --xp: 26.6; --yp: 71.3; --z: -604" /><img class="fly" src="media/De-ovoilxpZ-1.jpg" alt="" data-z0="-571" data-z1="179" style="--xl: 80.6; --yl: 25.3; --xp: 1.6; --yp: -47.2; --z: -571" /><img class="fly" src="media/DdxMJmwDL8V-1.jpg" alt="" data-z0="-538" data-z1="212" style="--xl: 36.1; --yl: -41.4; --xp: -3.1; --yp: -66.9; --z: -538" /><img class="fly" src="media/Dd9t74vDLn6-1.jpg" alt="" data-z0="-505" data-z1="245" style="--xl: -52.8; --yl: 43.8; --xp: -15.6; --yp: 82.3; --z: -505" /><img class="fly" src="media/DTVYkB6jd7D-1.jpg" alt="" data-z0="-472" data-z1="278" style="--xl: -75; --yl: -0.6; --xp: -40.6; --yp: -36.2; --z: -472" /><img class="fly" src="media/Dce-4jdDH3n-1.jpg" alt="" data-z0="-439" data-z1="311" style="--xl: 69.4; --yl: -34; --xp: 40.6; --yp: 62.6; --z: -439" /><img class="fly" src="media/DYi1kQSkgna-1.jpg" alt="" data-z0="-406" data-z1="344" style="--xl: -63.9; --yl: -45.1; --xp: 15.6; --yp: -56; --z: -406" /><img class="fly" src="media/DWpnpa8DXBt-1.jpg" alt="" data-z0="-373" data-z1="377" style="--xl: 47.2; --yl: 40.1; --xp: -34.4; --yp: 42.8; --z: -373" /><img class="fly" src="media/DdrzP9eFVAi-1.jpg" alt="" data-z0="-340" data-z1="410" style="--xl: 83.3; --yl: -4.3; --xp: -21.9; --yp: -75.7; --z: -340" /><img class="fly" src="media/DUHSqcYD6Mx-1.jpg" alt="" data-z0="-307" data-z1="443" style="--xl: -5.6; --yl: -37.7; --xp: 3.1; --yp: 75.7; --z: -307" /><img class="fly" src="media/DgECyZrl7fI-1.jpg" alt="" data-z0="-274" data-z1="476" style="--xl: -72.2; --yl: -20.4; --xp: 43.8; --yp: -42.8; --z: -274" /><img class="fly" src="media/DXhyS8xEm4--1.jpg" alt="" data-z0="-241" data-z1="509" style="--xl: 72.2; --yl: 35.2; --xp: -6.2; --yp: 56; --z: -241" /><img class="fly" src="media/DY7lPTIji2v-1.jpg" alt="" data-z0="-208" data-z1="542" style="--xl: -38.9; --yl: -42.6; --xp: -31.2; --yp: -62.6; --z: -208" /><img class="fly" src="media/De5XtziDCQd-1.jpg" alt="" data-z0="-175" data-z1="575" style="--xl: 5.6; --yl: 42.6; --xp: 31.3; --yp: 36.2; --z: -175" /><img class="fly" src="media/DckBl8_DJ0T-1.jpg" alt="" data-z0="-142" data-z1="608" style="--xl: -83.3; --yl: 9.3; --xp: 6.3; --yp: -82.3; --z: -142" /><img class="fly" src="media/DZQPN9pDeek-1.jpg" alt="" data-z0="-109" data-z1="641" style="--xl: 77.8; --yl: -24.1; --xp: -43.7; --yp: 69.1; --z: -109" /><img class="fly" src="media/DWALU13lAk6-1.jpg" alt="" data-z0="-76" data-z1="674" style="--xl: -55.6; --yl: -35.2; --xp: -12.5; --yp: -49.4; --z: -76" /><img class="fly" src="media/DfBEPWYtQOc-2.jpg" alt="" data-z0="-43" data-z1="707" style="--xl: -77.8; --yl: 38.9; --xp: 12.5; --yp: 49.4; --z: -43" /><img class="fly" src="media/DU_4SV8DcTX-2.jpg" alt="" data-z0="-10" data-z1="740" style="--xl: 44.4; --yl: -38.9; --xp: 25; --yp: -69.1; --z: -10" /></div><p class="reveal kicker">Total stories published</p>
+        <h1 class="reveal"><span class="slot" aria-label="357"><span class="reel" aria-hidden="true"><span class="strip" data-digit="3"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span></span><span class="reel" aria-hidden="true"><span class="strip" data-digit="5"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span></span><span class="reel" aria-hidden="true"><span class="strip" data-digit="7"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span></span></span><span>posts</span></h1>
+        <h2 class="reveal">and what a story you told!</h2></div>
+  <div id="totals-2" class="beat likes figma later"><div class="reactions" aria-hidden="true"><img class="reaction" src="media/likes/bubble-pink-large.svg" alt="" data-at="0.3" style="--w: 20.46; --h: 16.75; --xl: 60.4; --yl: -19.4; --xp: -10; --yp: -38.1; --dx: 1" /><img class="reaction" src="media/likes/bubble-pink-small.svg" alt="" data-at="0.378" style="--w: 6.39; --h: 5.23; --xl: -74.7; --yl: -5.1; --xp: -26; --yp: 63.5; --dx: -1" /><img class="reaction" src="media/likes/heart-white.svg" alt="" data-at="0.505" style="--w: 8.33; --h: 7.59; --xl: 32; --yl: 37.8; --xp: 14; --yp: -59.9; --dx: 1" /><img class="reaction" src="media/likes/bubble-white.svg" alt="" data-at="0.662" style="--w: 12.87; --h: 10.56; --xl: 74.7; --yl: 25.5; --xp: 34; --yp: -34.5; --dx: -1" /><img class="reaction" src="media/likes/heart-white-soft.svg" alt="" data-at="0.841" style="--w: 5.65; --h: 5.28; --xl: -60.4; --yl: 39.8; --xp: -2; --yp: 41.7; --dx: 1" /><img class="reaction" src="media/likes/bubble-pink-small.svg" alt="" data-at="1.039" style="--w: 6.39; --h: 5.23; --xl: 10.7; --yl: -29.6; --xp: 18; --yp: 67.1; --dx: -1" /><img class="reaction" src="media/likes/bubble-pink-large.svg" alt="" data-at="1.254" style="--w: 20.46; --h: 16.75; --xl: 69; --yl: 17.3; --xp: -18; --yp: -30.8; --dx: 1" /><img class="reaction" src="media/likes/bubble-pink-small.svg" alt="" data-at="1.484" style="--w: 6.39; --h: 5.23; --xl: -66.1; --yl: 31.6; --xp: -34; --yp: 70.7; --dx: -1" /><img class="reaction" src="media/likes/heart-white.svg" alt="" data-at="1.727" style="--w: 8.33; --h: 7.59; --xl: 40.5; --yl: -23.5; --xp: 6; --yp: -52.6; --dx: 1" /><img class="reaction" src="media/likes/bubble-white.svg" alt="" data-at="1.983" style="--w: 12.87; --h: 10.56; --xl: 76.1; --yl: -9.2; --xp: 26; --yp: -27.2; --dx: -1" /><img class="reaction" src="media/likes/heart-white-soft.svg" alt="" data-at="2.251" style="--w: 5.65; --h: 5.28; --xl: -59; --yl: 5.1; --xp: -29.2; --yp: 49; --dx: 1" /><img class="reaction" src="media/likes/bubble-pink-small.svg" alt="" data-at="2.529" style="--w: 6.39; --h: 5.23; --xl: -50.5; --yl: -21.1; --xp: -9.2; --yp: 74.4; --dx: -1" /><img class="reaction" src="media/likes/bubble-pink-large.svg" alt="" data-at="2.818" style="--w: 20.46; --h: 16.75; --xl: 63.3; --yl: -4.8; --xp: 30.8; --yp: -49; --dx: 1" /><img class="reaction" src="media/likes/bubble-pink-small.svg" alt="" data-at="3.116" style="--w: 6.39; --h: 5.23; --xl: -71.8; --yl: 9.5; --xp: 14.8; --yp: 52.6; --dx: -1" /><img class="reaction" src="media/likes/heart-white.svg" alt="" data-at="3.424" style="--w: 8.33; --h: 7.59; --xl: -0.7; --yl: 38; --xp: 34.8; --yp: 78; --dx: 1" /><img class="reaction" src="media/likes/bubble-white.svg" alt="" data-at="3.741" style="--w: 12.87; --h: 10.56; --xl: -64.7; --yl: -17.1; --xp: -21.2; --yp: -45.4; --dx: -1" /><img class="reaction" src="media/likes/heart-white-soft.svg" alt="" data-at="4.066" style="--w: 5.65; --h: 5.28; --xl: 77.5; --yl: 40.1; --xp: -37.2; --yp: 56.2; --dx: 1" /><img class="reaction" src="media/likes/bubble-pink-small.svg" alt="" data-at="4.4" style="--w: 6.39; --h: 5.23; --xl: -22; --yl: -29.3; --xp: -17.2; --yp: 81.6; --dx: -1" /></div><p class="reveal kicker">Total likes</p>
+        <h1 class="reveal"><span class="ticker" data-to="128948" aria-label="128,948">0</span></h1>
+        <h2 class="reveal">reasons to feel loved</h2></div>
 </section>
-<section id="busiest-month" class="clip scene" data-start="11.5"
+<section id="busiest-month" class="clip scene" data-start="13"
   data-duration="3" data-track-index="1">
-  <div id="busiest-month-1" class="beat busiest-month"><div class="backdrop collage"><img class="tile" src="media/DWgLc7qFIMP-1.jpg" alt="" /><img class="tile" src="media/DWZNRU1CS8K-1.jpg" alt="" /><img class="tile" src="media/DWHQpbij-DI-1.jpg" alt="" /><img class="tile" src="media/DVnh__DlgrL-1.jpg" alt="" /><img class="tile" src="media/DV0Z6KkFP41-1.jpg" alt="" /><img class="tile" src="media/DV1vrxripVE-1.jpg" alt="" /><img class="tile" src="media/DVd_GmKGtVC-1.jpg" alt="" /><img class="tile" src="media/DVq9oYuGkcM-1.jpg" alt="" /><img class="tile" src="media/DVyi4w0GoE6-1.jpg" alt="" /><img class="tile" src="media/DVbcP11jvj0-1.jpg" alt="" /><img class="tile" src="media/DWZQep-lGYP-1.jpg" alt="" /><img class="tile" src="media/DWjLulBFKs8-1.jpg" alt="" /></div><div class="reveal over"><p class="kicker">Busiest month</p>
-        <h1>March</h1><p>41 posts</p></div></div>
+  <div id="busiest-month-1" class="beat busiest-month"><div class="fade-layer collage" aria-hidden="true"><img style="--xl: -68.3; --yl: 31.2; --sl: 25.8; --rl: -0.4; --xp: 31.5; --yp: 68.1; --sp: 34.4; --rp: -0.4" class="card" src="media/DexVjlCpD-O-2.jpg" alt="" /><img style="--xl: -64.6; --yl: 1.2; --sl: 25.8; --rl: -4.4; --xp: 1.9; --yp: 71.4; --sp: 34.4; --rp: -4.4" class="card" src="media/DeC3jnaCpFZ-1.jpg" alt="" /><img style="--xl: -60.2; --yl: -34.1; --sl: 25.8; --rl: -8.4; --xp: -34.5; --yp: 69.4; --sp: 34.4; --rp: -8.4" class="card" src="media/DeA1G7GDIT1-1.jpg" alt="" /><img style="--xl: -77.3; --yl: -36.1; --sl: 25.8; --rl: 6.8; --xp: 33.7; --yp: 34.6; --sp: 34.4; --rp: 6.8" class="card" src="media/DfF7ppFjOYQ-1.jpg" alt="" /><img style="--xl: 63.8; --yl: 35.7; --sl: 25.8; --rl: 2.8; --xp: -2.6; --yp: 35.1; --sp: 34.4; --rp: 2.8" class="card" src="media/DeS3n08F0C3-1.jpg" alt="" /><img style="--xl: 68.7; --yl: 0.3; --sl: 25.8; --rl: -1.2; --xp: -31.1; --yp: 33.1; --sp: 34.4; --rp: -1.2" class="card" src="media/Dem4nVoFG9k-1.jpg" alt="" /><img style="--xl: 76.9; --yl: -35; --sl: 25.8; --rl: -5.2; --xp: 32.6; --yp: -34.4; --sp: 34.4; --rp: -5.2" class="card" src="media/DeYAP1MFBkT-1.jpg" alt="" /><img style="--xl: 60.3; --yl: -31.7; --sl: 25.8; --rl: -9.2; --xp: 0.8; --yp: -35.3; --sp: 34.4; --rp: -9.2" class="card" src="media/DeFR1XKhvKt-2.jpg" alt="" /><img style="--xl: 19.8; --yl: 33.7; --sl: 33.1; --rl: 6; --xp: -35.6; --yp: -34.4; --sp: 34.4; --rp: 6" class="card" src="media/De-ovoilxpZ-1.jpg" alt="" /><img style="--xl: -20.5; --yl: 32.6; --sl: 33.1; --rl: 2; --xp: 34.8; --yp: -72.5; --sp: 34.4; --rp: 2" class="card" src="media/Dd9t74vDLn6-1.jpg" alt="" /><img style="--xl: 20.5; --yl: -32.6; --sl: 33.1; --rl: -2; --xp: -1.5; --yp: -69.2; --sp: 34.4; --rp: -2" class="card" src="media/De5XtziDCQd-1.jpg" alt="" /><img style="--xl: -22; --yl: -33.7; --sl: 33.1; --rl: -6; --xp: -33.3; --yp: -71.2; --sp: 34.4; --rp: -6" class="card" src="media/DfBEPWYtQOc-2.jpg" alt="" /></div><div class="reveal over"><p class="kicker">Busiest month</p>
+        <h1>October</h1><p>63 posts</p></div></div>
 </section>
-<section id="categories" class="clip scene" data-start="14.5"
+<section id="categories" class="clip scene" data-start="16"
+  data-duration="17" data-track-index="1">
+  <div id="categories-1" class="beat categories-title figma"><p class="reveal kicker">Top 3 hot topics</p>
+        <h1 class="reveal">What do you post about most?</h1></div>
+  <div id="categories-2" class="beat category figma later"><div class="fade-layer collage" aria-hidden="true"><img style="--xl: -70.5; --yl: 23.3; --sl: 46; --rl: -5.2; --xp: 32.6; --yp: 49.8; --sp: 38.3; --rp: -5.2" class="card" src="media/DXQOo0GlAHa-1.jpg" alt="" /><img style="--xl: -71.9; --yl: -23.3; --sl: 46; --rl: -9.2; --xp: 0.8; --yp: 53.1; --sp: 38.3; --rp: -9.2" class="card" src="media/DXSLKpXAciu-1.jpg" alt="" /><img style="--xl: 70.8; --yl: 24.7; --sl: 46; --rl: 6; --xp: -35.6; --yp: 51.1; --sp: 38.3; --rp: 6" class="card" src="media/DdfWyAokTPt-1.jpg" alt="" /><img style="--xl: 69.3; --yl: -27.3; --sl: 46; --rl: 2; --xp: 34.8; --yp: -53.8; --sp: 38.3; --rp: 2" class="card" src="media/DVFMnYdD30h-1.jpg" alt="" /><img style="--xl: -1.5; --yl: 33; --sl: 33.1; --rl: -2; --xp: -1.5; --yp: -50.4; --sp: 38.3; --rp: -2" class="card" src="media/DWpnpa8DXBt-1.jpg" alt="" /><img style="--xl: 0; --yl: -33.7; --sl: 33.1; --rl: -6; --xp: -33.3; --yp: -52.4; --sp: 38.3; --rp: -6" class="card" src="media/DU_4SV8DcTX-2.jpg" alt="" /></div><div class="reveal category-box">
+        <p class="kicker">Hot topic #3</p><h1>Drama &#38; Dance</h1></div></div>
+  <div id="categories-3" class="beat category figma later"><div class="fade-layer collage" aria-hidden="true"><img style="--xl: -70.5; --yl: 23.3; --sl: 46; --rl: -5.2; --xp: 32.6; --yp: 49.8; --sp: 38.3; --rp: -5.2" class="card" src="media/DZLPey8El-q-1.jpg" alt="" /><img style="--xl: -71.9; --yl: -23.3; --sl: 46; --rl: -9.2; --xp: 0.8; --yp: 53.1; --sp: 38.3; --rp: -9.2" class="card" src="media/DYlNwVdj4Z8-1.jpg" alt="" /><img style="--xl: 70.8; --yl: 24.7; --sl: 46; --rl: 6; --xp: -35.6; --yp: 51.1; --sp: 38.3; --rp: 6" class="card" src="media/DVIFIbYk1Gw-1.jpg" alt="" /><img style="--xl: 69.3; --yl: -27.3; --sl: 46; --rl: 2; --xp: 34.8; --yp: -53.8; --sp: 38.3; --rp: 2" class="card" src="media/DXcHdncDns8-1.jpg" alt="" /><img style="--xl: -1.5; --yl: 33; --sl: 33.1; --rl: -2; --xp: -1.5; --yp: -50.4; --sp: 38.3; --rp: -2" class="card" src="media/DXukqcokded-1.jpg" alt="" /><img style="--xl: 0; --yl: -33.7; --sl: 33.1; --rl: -6; --xp: -33.3; --yp: -52.4; --sp: 38.3; --rp: -6" class="card" src="media/DY7lPTIji2v-1.jpg" alt="" /></div><div class="reveal category-box">
+        <p class="kicker">Hot topic #2</p><h1>Achievements</h1></div></div>
+  <div id="categories-4" class="beat category figma later"><div class="fade-layer collage" aria-hidden="true"><img style="--xl: -70.5; --yl: 23.3; --sl: 46; --rl: -5.2; --xp: 32.6; --yp: 49.8; --sp: 38.3; --rp: -5.2" class="card" src="media/DgAiiSbnKcp-1.jpg" alt="" /><img style="--xl: -71.9; --yl: -23.3; --sl: 46; --rl: -9.2; --xp: 0.8; --yp: 53.1; --sp: 38.3; --rp: -9.2" class="card" src="media/DUWi4PzATeK-1.jpg" alt="" /><img style="--xl: 70.8; --yl: 24.7; --sl: 46; --rl: 6; --xp: -35.6; --yp: 51.1; --sp: 38.3; --rp: 6" class="card" src="media/DWrY4j1FBx0-1.jpg" alt="" /><img style="--xl: 69.3; --yl: -27.3; --sl: 46; --rl: 2; --xp: 34.8; --yp: -53.8; --sp: 38.3; --rp: 2" class="card" src="media/DTd_Dr8jQiQ-1.jpg" alt="" /><img style="--xl: -1.5; --yl: 33; --sl: 33.1; --rl: -2; --xp: -1.5; --yp: -50.4; --sp: 38.3; --rp: -2" class="card" src="media/DaipHBUGO6S-1.jpg" alt="" /><img style="--xl: 0; --yl: -33.7; --sl: 33.1; --rl: -6; --xp: -33.3; --yp: -52.4; --sp: 38.3; --rp: -6" class="card" src="media/DXK6_NUDpLs-1.jpg" alt="" /></div><div class="reveal category-box">
+        <p class="kicker">Hot topic #1</p><h1>Sport</h1></div></div>
+  <div id="categories-5" class="beat favourite-question figma later"><p class="reveal kicker">Highest-performing topic</p>
+        <h1 class="reveal">and your followers’<br />favourite topic?</h1></div>
+  <div id="categories-6" class="beat favourite-category figma later"><div class="fade-layer collage" aria-hidden="true"><img style="--xl: -70.5; --yl: 23.3; --sl: 46; --rl: -5.2; --xp: 32.6; --yp: 49.8; --sp: 38.3; --rp: -5.2" class="card" src="media/DfFrPLGsMPw-1.jpg" alt="" /><img style="--xl: -71.9; --yl: -23.3; --sl: 46; --rl: -9.2; --xp: 0.8; --yp: 53.1; --sp: 38.3; --rp: -9.2" class="card" src="media/DdmOLYWDaQd-1.jpg" alt="" /><img style="--xl: 70.8; --yl: 24.7; --sl: 46; --rl: 6; --xp: -35.6; --yp: 51.1; --sp: 38.3; --rp: 6" class="card" src="media/DfA2ekOPOtK-2.jpg" alt="" /><img style="--xl: 69.3; --yl: -27.3; --sl: 46; --rl: 2; --xp: 34.8; --yp: -53.8; --sp: 38.3; --rp: 2" class="card" src="media/DVecEtVEXCg-1.jpg" alt="" /><img style="--xl: -1.5; --yl: 33; --sl: 33.1; --rl: -2; --xp: -1.5; --yp: -50.4; --sp: 38.3; --rp: -2" class="card" src="media/DbGpNqVEahh-1.jpg" alt="" /><img style="--xl: 0; --yl: -33.7; --sl: 33.1; --rl: -6; --xp: -33.3; --yp: -52.4; --sp: 38.3; --rp: -6" class="card" src="media/DXaiv4agVdc-1.jpg" alt="" /></div><div class="reveal category-box">
+        <p class="kicker">Highest-performing topic</p><h1>Art &#38; Design</h1>
+        <h2>Your audience couldn’t get enough!</h2></div></div>
+</section>
+<section id="hashtags" class="clip scene" data-start="33"
   data-duration="11" data-track-index="1">
-  <div id="categories-1" class="beat categories-title"><p class="reveal kicker">You posted most about</p>
-        <h1 class="reveal">Your Top 3</h1></div>
-  <div id="categories-2" class="beat category later"><div class="backdrop collage item-collage"><img class="tile" src="media/DXcKDFyjuDy-1.jpg" alt="" /><img class="tile" src="media/DdHHBzcDCbV-1.jpg" alt="" /><img class="tile" src="media/DYUDLVdHMkg-1.jpg" alt="" /><img class="tile" src="media/DYC4nsHmvn-1.jpg" alt="" /><img class="tile" src="media/DWlU_q6lVsr-1.jpg" alt="" /><img class="tile" src="media/DaVHq5ZmghF-1.jpg" alt="" /></div><div class="reveal over"><p class="kicker">#3</p>
-        <h1 style="font-size: min(11vmin, calc(140vw / 5))">Sport</h1></div></div>
-  <div id="categories-3" class="beat category later"><div class="backdrop collage item-collage"><img class="tile" src="media/Ddt8rCulxDz-1.jpg" alt="" /><img class="tile" src="media/DbF03cTjPdD-1.jpg" alt="" /><img class="tile" src="media/DafrQ4xGhTj-1.jpg" alt="" /><img class="tile" src="media/DdeEWoLl8WL-1.jpg" alt="" /><img class="tile" src="media/DbN-uWemnfu-1.jpg" alt="" /><img class="tile" src="media/DbYEMIMmt6z-1.jpg" alt="" /></div><div class="reveal over"><p class="kicker">#2</p>
-        <h1 style="font-size: min(11vmin, calc(140vw / 22))">Admissions &#38; Open Days</h1></div></div>
-  <div id="categories-4" class="beat category later"><div class="backdrop collage item-collage"><img class="tile" src="media/DYzl8G0FsGj-1.jpg" alt="" /><img class="tile" src="media/Db-6BdHlu4g-1.jpg" alt="" /><img class="tile" src="media/DadN6K5msB5-1.jpg" alt="" /><img class="tile" src="media/DZhZ5owEk8b-1.jpg" alt="" /><img class="tile" src="media/DcQ3YX4nD5n-1.jpg" alt="" /><img class="tile" src="media/DaS0_vJGlVH-1.jpg" alt="" /></div><div class="reveal over"><p class="kicker">#1</p>
-        <h1 style="font-size: min(11vmin, calc(140vw / 12))">Achievements</h1></div></div>
+  <div id="hashtags-1" class="beat hashtags-title"><p class="reveal kicker">Top 3  hashtags</p>
+        <h2 class="reveal">Your signature  hashtags</h2></div>
+  <div id="hashtags-2" class="beat hashtag later"><div class="fade-layer collage" aria-hidden="true"><img style="--xl: -70.5; --yl: 23.3; --sl: 46; --rl: -5.2; --xp: 32.6; --yp: 49.8; --sp: 38.3; --rp: -5.2" class="card" src="media/DYhiyAvEX-V-1.jpg" alt="" /><img style="--xl: -71.9; --yl: -23.3; --sl: 46; --rl: -9.2; --xp: 0.8; --yp: 53.1; --sp: 38.3; --rp: -9.2" class="card" src="media/DduUlIYGC6s-1.jpg" alt="" /><img style="--xl: 70.8; --yl: 24.7; --sl: 46; --rl: 6; --xp: -35.6; --yp: 51.1; --sp: 38.3; --rp: 6" class="card" src="media/DXkF3-lmm4I-1.jpg" alt="" /><img style="--xl: 69.3; --yl: -27.3; --sl: 46; --rl: 2; --xp: 34.8; --yp: -53.8; --sp: 38.3; --rp: 2" class="card" src="media/DU0kSrlD6HN-1.jpg" alt="" /><img style="--xl: -1.5; --yl: 33; --sl: 33.1; --rl: -2; --xp: -1.5; --yp: -50.4; --sp: 38.3; --rp: -2" class="card" src="media/DdxMJmwDL8V-1.jpg" alt="" /><img style="--xl: 0; --yl: -33.7; --sl: 33.1; --rl: -6; --xp: -33.3; --yp: -52.4; --sp: 38.3; --rp: -6" class="card" src="media/DZQPN9pDeek-1.jpg" alt="" /></div><div class="reveal over"><p class="kicker">#3</p>
+        <h1 style="font-size: min(11vmin, calc(140vw / 13))">#MadeiraAlums</h1><p>39 posts</p></div></div>
+  <div id="hashtags-3" class="beat hashtag later"><div class="fade-layer collage" aria-hidden="true"><img style="--xl: -70.5; --yl: 23.3; --sl: 46; --rl: -5.2; --xp: 32.6; --yp: 49.8; --sp: 38.3; --rp: -5.2" class="card" src="media/Dc4u3Ljigxs-1.jpg" alt="" /><img style="--xl: -71.9; --yl: -23.3; --sl: 46; --rl: -9.2; --xp: 0.8; --yp: 53.1; --sp: 38.3; --rp: -9.2" class="card" src="media/DfYAHL2ly-x-1.jpg" alt="" /><img style="--xl: 70.8; --yl: 24.7; --sl: 46; --rl: 6; --xp: -35.6; --yp: 51.1; --sp: 38.3; --rp: 6" class="card" src="media/DcbajFXnMT8-1.jpg" alt="" /><img style="--xl: 69.3; --yl: -27.3; --sl: 46; --rl: 2; --xp: 34.8; --yp: -53.8; --sp: 38.3; --rp: 2" class="card" src="media/DcV-M4ajW0d-2.jpg" alt="" /><img style="--xl: -1.5; --yl: 33; --sl: 33.1; --rl: -2; --xp: -1.5; --yp: -50.4; --sp: 38.3; --rp: -2" class="card" src="media/DTVYkB6jd7D-1.jpg" alt="" /><img style="--xl: 0; --yl: -33.7; --sl: 33.1; --rl: -6; --xp: -33.3; --yp: -52.4; --sp: 38.3; --rp: -6" class="card" src="media/Dce-4jdDH3n-1.jpg" alt="" /></div><div class="reveal over"><p class="kicker">#2</p>
+        <h1 style="font-size: min(11vmin, calc(140vw / 17))">#MadeiraEducators</h1><p>40 posts</p></div></div>
+  <div id="hashtags-4" class="beat hashtag later"><div class="fade-layer collage" aria-hidden="true"><img style="--xl: -70.5; --yl: 23.3; --sl: 46; --rl: -5.2; --xp: 32.6; --yp: 49.8; --sp: 38.3; --rp: -5.2" class="card" src="media/DYi1kQSkgna-1.jpg" alt="" /><img style="--xl: -71.9; --yl: -23.3; --sl: 46; --rl: -9.2; --xp: 0.8; --yp: 53.1; --sp: 38.3; --rp: -9.2" class="card" src="media/DdrzP9eFVAi-1.jpg" alt="" /><img style="--xl: 70.8; --yl: 24.7; --sl: 46; --rl: 6; --xp: -35.6; --yp: 51.1; --sp: 38.3; --rp: 6" class="card" src="media/DUHSqcYD6Mx-1.jpg" alt="" /><img style="--xl: 69.3; --yl: -27.3; --sl: 46; --rl: 2; --xp: 34.8; --yp: -53.8; --sp: 38.3; --rp: 2" class="card" src="media/DgECyZrl7fI-1.jpg" alt="" /><img style="--xl: -1.5; --yl: 33; --sl: 33.1; --rl: -2; --xp: -1.5; --yp: -50.4; --sp: 38.3; --rp: -2" class="card" src="media/DXhyS8xEm4--1.jpg" alt="" /><img style="--xl: 0; --yl: -33.7; --sl: 33.1; --rl: -6; --xp: -33.3; --yp: -52.4; --sp: 38.3; --rp: -6" class="card" src="media/DckBl8_DJ0T-1.jpg" alt="" /></div><div class="reveal over"><p class="kicker">#1</p>
+        <h1 style="font-size: min(11vmin, calc(140vw / 17))">#MadeiraCommunity</h1><p>82 posts</p></div></div>
 </section>
-<section id="hashtags" class="clip scene" data-start="25.5"
-  data-duration="11" data-track-index="1">
-  <div id="hashtags-1" class="beat hashtags-title"><p class="reveal kicker">Your</p>
-        <h1 class="reveal">Top 3 Hashtags</h1></div>
-  <div id="hashtags-2" class="beat hashtag later"><div class="backdrop collage item-collage"><img class="tile" src="media/DU0yNjckj8M-1.jpg" alt="" /><img class="tile" src="media/DY_7h2TFBwW-1.jpg" alt="" /><img class="tile" src="media/De631Kql0Ix-1.jpg" alt="" /><img class="tile" src="media/DWPA59aGFgo-1.jpg" alt="" /><img class="tile" src="media/DVEBHpgjAyv-1.jpg" alt="" /><img class="tile" src="media/DU20hgJDIxq-1.jpg" alt="" /></div><div class="reveal over"><p class="kicker">#3</p>
-        <h1 style="font-size: min(11vmin, calc(140vw / 18))">#WestLondonSchools</h1><p>47 posts</p></div></div>
-  <div id="hashtags-3" class="beat hashtag later"><div class="backdrop collage item-collage"><img class="tile" src="media/DXZlKpqkqog-1.jpg" alt="" /><img class="tile" src="media/DVBcXR0ljfU-1.jpg" alt="" /><img class="tile" src="media/DUTNBCQDL0W-1.jpg" alt="" /><img class="tile" src="media/DUn6RZ2moV7-1.jpg" alt="" /><img class="tile" src="media/DVTJSIUjMNf-1.jpg" alt="" /><img class="tile" src="media/DXZXfp8Gmu8-1.jpg" alt="" /></div><div class="reveal over"><p class="kicker">#2</p>
-        <h1 style="font-size: min(11vmin, calc(140vw / 18))">#IndependentSchool</h1><p>63 posts</p></div></div>
-  <div id="hashtags-4" class="beat hashtag later"><div class="backdrop collage item-collage"><img class="tile" src="media/DYFPuaHjYM1-1.jpg" alt="" /><img class="tile" src="media/DUtRmFEFGJm-1.jpg" alt="" /><img class="tile" src="media/DYAGLIMGqIo-1.jpg" alt="" /><img class="tile" src="media/DXMnygYDpb1-1.jpg" alt="" /><img class="tile" src="media/DYowedelgdq-1.jpg" alt="" /><img class="tile" src="media/Dc1HFuGjDL9-1.jpg" alt="" /></div><div class="reveal over"><p class="kicker">#1</p>
-        <h1 style="font-size: min(11vmin, calc(140vw / 18))">#StBenedictsSchool</h1><p>288 posts</p></div></div>
+<section id="events" class="clip scene" data-start="44"
+  data-duration="9" data-track-index="1">
+  <div id="events-1" class="beat events-collage figma"><div class="fade-layer collage" aria-hidden="true"><img style="--xl: -72.2; --yl: -2.3; --sl: 51.6; --rl: 2; --xp: 1.5; --yp: 51.1; --sp: 68.9; --rp: 2" class="card" src="media/DfPXVapjrm6-1.jpg" alt="" /><img style="--xl: 72.2; --yl: 1; --sl: 51.6; --rl: -2; --xp: 23.5; --yp: -50.4; --sp: 57.5; --rp: -2" class="card" src="media/DfGTzneG1jZ-1.jpg" alt="" /><img style="--xl: 0; --yl: -33.7; --sl: 33.1; --rl: -6; --xp: -25; --yp: -52.4; --sp: 57.5; --rp: -6" class="card" src="media/DU7B6iVDltS-1.jpg" alt="" /></div>
+        <h1 class="reveal">Some moments from the year</h1></div>
+  <div id="events-2" class="beat event-highlight later"><figure class="polaroid reveal" style="--tilt: -1.2deg"><img class="polaroid-photo" src="media/DfPXVapjrm6-1.jpg" alt="" /><figcaption>Halloween</figcaption></figure>
+        <p class="reveal">254 likes</p></div>
+  <div id="events-3" class="beat event-highlight later"><figure class="polaroid reveal" style="--tilt: 0.9deg"><img class="polaroid-photo" src="media/DU7B6iVDltS-1.jpg" alt="" /><figcaption>Lunar New Year</figcaption></figure>
+        <p class="reveal">185 likes</p></div>
 </section>
-<section id="events" class="clip scene" data-start="36.5"
-  data-duration="12" data-track-index="1">
-  <div id="events-1" class="beat events-collage"><div class="backdrop collage"><img class="tile" src="media/DUs89wNDITa-1.jpg" alt="" /><img class="tile" src="media/DV5jcX5mg8V-1.jpg" alt="" /><img class="tile" src="media/DV-0Bq9lV85-1.jpg" alt="" /><img class="tile" src="media/DWHGrDdjFCu-1.jpg" alt="" /><img class="tile" src="media/DWvoJLnlAh7-1.jpg" alt="" /><img class="tile" src="media/DXJ95xwkiOj-1.jpg" alt="" /><img class="tile" src="media/DXeYLx1jntT-1.jpg" alt="" /><img class="tile" src="media/DfeYqT_F11u-1.jpg" alt="" /></div>
-        <p class="reveal kicker over"> Some moments from the year</p></div>
-  <div id="events-2" class="beat event-highlight later"><img class="reveal photo" src="media/DXJ95xwkiOj-1.jpg" alt="" /><p class="reveal kicker">Easter</p>
-        <p class="reveal">99 likes</p></div>
-  <div id="events-3" class="beat event-highlight later"><img class="reveal photo" src="media/DfeYqT_F11u-1.jpg" alt="" /><p class="reveal kicker">Diwali</p>
-        <p class="reveal">80 likes</p></div>
-  <div id="events-4" class="beat event-highlight later"><img class="reveal photo" src="media/DUs89wNDITa-1.jpg" alt="" /><p class="reveal kicker">Valentine&#39;s Day</p>
-        <p class="reveal">48 likes</p></div>
+<section id="top-posts" class="clip scene" data-start="53"
+  data-duration="14" data-track-index="1">
+  <div id="top-posts-1" class="beat top-posts-title figma"><p class="reveal kicker">Most liked stories</p>
+        <h1 class="reveal">The people’s favourite stories</h1></div>
+  <div id="top-posts-2" class="beat top-post figma later"><div class="reveal post-head">
+        <p class="kicker">Most liked #3</p><h2>Unusual Visitor on Campus</h2></div>
+        <div class="deck"><img style="--x0: 0; --y0: 0; --r0: 0; --o0: 0; --x1: -4.5; --y1: 1.5; --r1: -1.55; --o1: 0.2" class="deck-card back" src="media/frames/DU_4SV8DcTX-1.jpg" alt="" /><img style="--x0: 0; --y0: 0; --r0: 0; --o0: 0; --x1: 3.46; --y1: 1.5; --r1: 2.58; --o1: 0.3" class="deck-card back" src="media/frames/DfBEPWYtQOc-1.jpg" alt="" /><img style="--x0: 0; --y0: 3.7; --r0: 0; --o0: 0; --x1: 0; --y1: 0; --r1: 0; --o1: 1" class="deck-card front" src="media/DWALU13lAk6-1.jpg" alt="" /></div>
+        <p class="reveal post-likes">642 likes</p></div>
+  <div id="top-posts-3" class="beat top-post figma later"><div class="reveal post-head">
+        <p class="kicker">Most liked #2</p><h2>Cymbeline Performance</h2></div>
+        <div class="deck"><img style="--x0: -4.5; --y0: 1.5; --r0: -1.55; --o0: 0.2; --x1: 3.46; --y1: 1.5; --r1: 2.58; --o1: 0.3" class="deck-card back" src="media/frames/DU_4SV8DcTX-1.jpg" alt="" /><div style="--x0: 3.46; --y0: 1.5; --r0: 2.58; --o0: 0.3; --x1: 0; --y1: 0; --r1: 0; --o1: 1; background-image: url(&quot;media/frames/DfBEPWYtQOc-1.jpg&quot;)" class="deck-card front playing"><video id="reel-2" class="reel-video" src="media/DfBEPWYtQOc-1.mp4" poster="media/frames/DfBEPWYtQOc-1.jpg" muted playsinline
+    data-start="59.8" data-duration="4" data-track-index="12" data-volume="0"></video></div></div>
+        <p class="reveal post-likes">3,266 likes</p></div>
+  <div id="top-posts-4" class="beat top-post figma later"><div class="reactions cheers" aria-hidden="true"><span class="cheer" data-at="0.5" style="--s: 7.41; --xl: -42.9; --xp: -29.9; --dx: 1">👏</span><span class="cheer" data-at="0.573" style="--s: 11.11; --xl: 61.4; --xp: 35.5; --dx: 1">😍</span><span class="cheer" data-at="0.647" style="--s: 3.7; --xl: -28.6; --xp: -24.3; --dx: -1">👏</span><span class="cheer" data-at="0.72" style="--s: 11.11; --xl: 49.5; --xp: 32.2; --dx: -1">👏</span><span class="cheer" data-at="0.793" style="--s: 6.48; --xl: -68.7; --xp: -38.4; --dx: 1">😍</span><span class="cheer" data-at="0.867" style="--s: 7.41; --xl: 36.5; --xp: 27.8; --dx: 1">👏</span><span class="cheer" data-at="0.94" style="--s: 11.11; --xl: -55.4; --xp: -33.8; --dx: -1">😍</span><span class="cheer" data-at="1.013" style="--s: 11.11; --xl: 73.4; --xp: 38.8; --dx: -1">👏</span><span class="cheer" data-at="1.087" style="--s: 7.41; --xl: -25.8; --xp: -24.4; --dx: 1">👏</span><span class="cheer" data-at="1.16" style="--s: 7.41; --xl: 45; --xp: 30.6; --dx: 1">👏</span><span class="cheer" data-at="1.233" style="--s: 11.11; --xl: -63.4; --xp: -36; --dx: -1">😍</span><span class="cheer" data-at="1.307" style="--s: 3.7; --xl: 30.9; --xp: 25.2; --dx: -1">👏</span><span class="cheer" data-at="1.38" style="--s: 11.11; --xl: -51.4; --xp: -32.7; --dx: 1">👏</span><span class="cheer" data-at="1.453" style="--s: 6.48; --xl: 70.8; --xp: 39.1; --dx: 1">😍</span><span class="cheer" data-at="1.527" style="--s: 7.41; --xl: -38.6; --xp: -28.5; --dx: -1">👏</span><span class="cheer" data-at="1.6" style="--s: 11.11; --xl: 57.4; --xp: 34.4; --dx: -1">😍</span></div><div class="reveal post-head">
+        <p class="kicker">Most liked #1</p><h2>Chicago Tonight</h2></div>
+        <div class="deck"><div style="--x0: 3.46; --y0: 1.5; --r0: 2.58; --o0: 0.3; --x1: 0; --y1: 0; --r1: 0; --o1: 1; background-image: url(&quot;media/frames/DU_4SV8DcTX-1.jpg&quot;)" class="deck-card front playing"><video id="reel-1" class="reel-video" src="media/DU_4SV8DcTX-1.mp4" poster="media/frames/DU_4SV8DcTX-1.jpg" muted playsinline
+    data-start="63.8" data-duration="3.2" data-track-index="11" data-volume="0"></video></div></div>
+        <p class="reveal post-likes">78,271 likes</p></div>
 </section>
-<section id="top-posts" class="clip scene" data-start="48.5"
-  data-duration="19.5" data-track-index="1">
-  <div id="top-posts-1" class="beat top-posts-title"><p class="reveal kicker">Your</p>
-        <h1 class="reveal">Top 5 Posts</h1></div>
-  <div id="top-posts-2" class="beat top-post later"><p class="reveal kicker">#5</p>
-        <h2 class="reveal post-title">New Assistant Head Appointed</h2><img class="reveal photo" src="media/DUtRmFEFGJm-1.jpg" alt="" />
-        <p class="reveal">275 likes</p></div>
-  <div id="top-posts-3" class="beat top-post later"><p class="reveal kicker">#4</p>
-        <h2 class="reveal post-title">Year 13 Final Day</h2><img class="reveal photo" src="media/DYFPuaHjYM1-1.jpg" alt="" />
-        <p class="reveal">351 likes</p></div>
-  <div id="top-posts-4" class="beat top-post later"><p class="reveal kicker">#3</p>
-        <h2 class="reveal post-title">Outstanding A Level Results</h2><img class="reveal photo" src="media/Db-6BdHlu4g-1.jpg" alt="" />
-        <p class="reveal">363 likes</p></div>
-  <div id="top-posts-5" class="beat top-post later"><p class="reveal kicker">#2</p>
-        <h2 class="reveal post-title">Celebrating Mr Thomas Retirement</h2><img class="reveal photo" src="media/DXcKDFyjuDy-1.jpg" alt="" />
-        <p class="reveal">435 likes</p></div>
-  <div id="top-posts-6" class="beat top-post later"><p class="reveal kicker">#1</p>
-        <h2 class="reveal post-title">Gold Duke of Edinburgh Award</h2><img class="reveal photo" src="media/DYzl8G0FsGj-1.jpg" alt="" />
-        <p class="reveal">755 likes</p></div>
-</section>
-<section id="outro" class="clip scene" data-start="68"
+<section id="outro" class="clip scene" data-start="67"
   data-duration="3" data-track-index="1">
-  <div id="outro-1" class="beat outro"><p class="reveal">St Benedict&#39;s School</p><h1 class="reveal">Thank you</h1><h2 class="reveal">From Interactive Schools</h2><p class="reveal">2026</p></div>
+  <div id="outro-1" class="beat outro figma"><div class="fade-layer brand">
+        <img class="brand-crest" src="media/brand/intschools-hexagon.png" alt="Interactive Schools" />
+        <p class="brand-sprx"><span>powered by</span><img src="media/brand/sprx-logo.svg" alt="SprX" /></p>
+        <img class="brand-wordmark" src="media/brand/interactiveschools-wordmark.svg" alt="" />
+      </div><p class="reveal kicker">The Madeira School</p>
+        <h1 class="reveal">What picture will you paint in 2027?</h1>
+        <h2 class="reveal">We can’t wait to see more!</h2>
+        <div class="reveal learn-more" aria-hidden="true">Learn more</div></div>
 </section>
 </div>
 <script>
@@ -127,6 +280,296 @@
   })();
 </script>
 <script>
+  // The Backdrop (backdrop.mjs, backdrop-gl.js; docs/adr/0005). A Wrapped
+  // video draws it from HyperFrames' seek alone, on the Story clock. The Web
+  // story (?live=1) runs it on its own clock instead, further down.
+  const BACKDROP = [{"at":0,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"intro","lead":"copper","accent":null,"palette":[1,0,0,0]},{"at":3,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"posts","lead":"dark-blue","accent":null,"palette":[0,0,1,0]},{"at":8,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.65,"amplitude":0.8,"kind":"likes","lead":"dark-blue","accent":null,"palette":[0,0,1,0]},{"at":13,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"busiest-month","lead":"verdigris","accent":null,"palette":[0,1,0,0]},{"at":16,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"categories-title","lead":"verdigris","accent":null,"palette":[0,1,0,0]},{"at":18,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"category","lead":"verdigris","accent":null,"palette":[0,1,0,0]},{"at":21,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"category","lead":"verdigris","accent":null,"palette":[0,1,0,0]},{"at":24,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"category","lead":"verdigris","accent":null,"palette":[0,1,0,0]},{"at":27,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"favourite-question","lead":"verdigris","accent":null,"palette":[0,1,0,0]},{"at":29.5,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"favourite-category","lead":"verdigris","accent":null,"palette":[0,1,0,0]},{"at":33,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"hashtags-title","lead":"purple","accent":null,"palette":[0,0,0,1]},{"at":35,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"hashtag","lead":"purple","accent":null,"palette":[0,0,0,1]},{"at":38,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"hashtag","lead":"purple","accent":null,"palette":[0,0,0,1]},{"at":41,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"hashtag","lead":"purple","accent":null,"palette":[0,0,0,1]},{"at":44,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"events-collage","lead":"copper","accent":null,"palette":[1,0,0,0]},{"at":47,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"event-highlight","lead":"copper","accent":null,"palette":[1,0,0,0]},{"at":50,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"event-highlight","lead":"copper","accent":null,"palette":[1,0,0,0]},{"at":53,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"top-posts-title","lead":"verdigris","accent":null,"palette":[0,1,0,0]},{"at":55,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"top-post","lead":"verdigris","accent":null,"palette":[0,1,0,0]},{"at":59,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"top-post","lead":"verdigris","accent":null,"palette":[0,1,0,0]},{"at":63,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"top-post","lead":"verdigris","accent":null,"palette":[0,1,0,0]},{"at":67,"base":[0.09803921568627451,0.1450980392156863,0.2],"waves":[{"lit":[-1,0.45,0.3],"blur":[-1,0.2]},{"lit":[-1,2,0.25],"blur":[0.2,0.2]},{"lit":[-1,0.11,0.3],"blur":[-1,0.2]},{"lit":[0.59,2,0.51],"blur":[-1,0.2]},{"lit":[-1,0.73,0.28],"blur":[-1,0.2]}],"speed":0.6,"amplitude":0.8,"kind":"outro","lead":"copper","accent":null,"palette":[1,0,0,0]}];
+  const BLEND_S = 0.8;
+  // Pulses: the light swells as each number lands (posts, likes).
+  const PULSES = [];
+  const PULSE_RISE_S = 0.15, PULSE_S = 1.5;
+  // The Waves' shape (backdrop-tuning.json); the dev tuning panel edits it live.
+  const WAVE_SHAPE = {"waves":[{"frequency":3,"amplitudeLeft":0.135,"amplitudeRight":0.135,"offsetX":0,"offsetYLeft":0.74,"offsetYRight":0.74,"speed":0.36},{"frequency":3.45,"amplitudeLeft":0.115,"amplitudeRight":0.16,"offsetX":0.233,"offsetYLeft":0.435,"offsetYRight":0.515,"speed":0.57},{"frequency":3.65,"amplitudeLeft":0.11,"amplitudeRight":0.165,"offsetX":0.04,"offsetYLeft":0.08,"offsetYRight":0.345,"speed":0.67},{"frequency":3.3,"amplitudeLeft":0.08,"amplitudeRight":0.18,"offsetX":-0.31,"offsetYLeft":-0.335,"offsetYRight":0.08,"speed":0.38},{"frequency":3.55,"amplitudeLeft":0.17,"amplitudeRight":0.07,"offsetX":0.133,"offsetYLeft":-0.505,"offsetYRight":-0.335,"speed":-0.4}],"tilt":0.01,"portraitSpan":1.2,"gradientDrift":0,"gradientRate":0,"rimSharpness":239,"rimBrightnessAbove":1.37,"rimBrightnessBelow":0.38,"glowNear":1,"glowNearFalloff":16.5,"glowTail":0.405,"glowTailFalloff":6.9,"underStrength":0.35,"underFalloff":15,"exposure":1.3,"saturation":1.8};
+  // Each Wave's colours: glow names and gradient stops (backdrop-tuning.json),
+  // and the Story's palettes, one per lead and accent its beats use. Every
+  // palette becomes gradients once (and again when the tuning panel edits
+  // the colours); each frame mixes them by the beat's palette weights.
+  const WAVE_COLOURS = {"glow":{"copper":"#f07040","teal":"#2fc4d4","blue":"#2a92c6","darkblue":"#0a2443","purple":"#c29ad5"},"leads":{"copper":[[{"at":0,"colour":"teal","alpha":1},{"at":1,"colour":"copper","alpha":1}],[{"at":0.197,"colour":"copper","alpha":1},{"at":0.59,"colour":"teal","alpha":0.05},{"at":1,"colour":"teal","alpha":1.07}],[{"at":0.043,"colour":"teal","alpha":0.14},{"at":0.357,"colour":"teal","alpha":1.53},{"at":1,"colour":"copper","alpha":1}],[{"at":0.153,"colour":"teal","alpha":1},{"at":0.37,"colour":"blue","alpha":1},{"at":0.713,"colour":"copper","alpha":1.25},{"at":0.963,"colour":"copper","alpha":0.05}],[{"at":0.177,"colour":"copper","alpha":1},{"at":0.77,"colour":"teal","alpha":1},{"at":0.98,"colour":"teal","alpha":0.42}]],"verdigris":[[{"at":0,"colour":"teal","alpha":1},{"at":1,"colour":"copper","alpha":1}],[{"at":0.197,"colour":"teal","alpha":1},{"at":0.59,"colour":"darkblue","alpha":0.05},{"at":1,"colour":"darkblue","alpha":1.07}],[{"at":0.043,"colour":"blue","alpha":0.14},{"at":0.357,"colour":"darkblue","alpha":1.53},{"at":1,"colour":"darkblue","alpha":1}],[{"at":0.153,"colour":"teal","alpha":1},{"at":0.37,"colour":"darkblue","alpha":1},{"at":0.713,"colour":"darkblue","alpha":1},{"at":0.963,"colour":"darkblue","alpha":0.05}],[{"at":0.177,"colour":"teal","alpha":1},{"at":0.77,"colour":"darkblue","alpha":1},{"at":0.98,"colour":"darkblue","alpha":0.42}]],"dark-blue":[[{"at":0,"colour":"teal","alpha":1},{"at":1,"colour":"copper","alpha":1}],[{"at":0.197,"colour":"copper","alpha":1},{"at":0.59,"colour":"darkblue","alpha":0.05},{"at":1,"colour":"darkblue","alpha":1.07}],[{"at":0.043,"colour":"darkblue","alpha":0.14},{"at":0.357,"colour":"darkblue","alpha":1.53},{"at":1,"colour":"copper","alpha":1}],[{"at":0.153,"colour":"darkblue","alpha":1},{"at":0.4,"colour":"darkblue","alpha":1.81},{"at":0.713,"colour":"copper","alpha":1.25},{"at":0.963,"colour":"copper","alpha":0.05}],[{"at":0.177,"colour":"copper","alpha":1},{"at":0.77,"colour":"darkblue","alpha":1},{"at":0.98,"colour":"darkblue","alpha":0.42}]],"purple":[[{"at":0,"colour":"teal","alpha":1},{"at":1,"colour":"copper","alpha":1}],[{"at":0.197,"colour":"purple","alpha":1},{"at":0.59,"colour":"darkblue","alpha":0.05},{"at":1,"colour":"darkblue","alpha":1.07}],[{"at":0.043,"colour":"darkblue","alpha":0.14},{"at":0.357,"colour":"darkblue","alpha":1.53},{"at":1,"colour":"purple","alpha":1}],[{"at":0.153,"colour":"darkblue","alpha":1},{"at":0.4,"colour":"darkblue","alpha":1.81},{"at":0.7,"colour":"purple","alpha":1.25},{"at":0.963,"colour":"purple","alpha":0.05}],[{"at":0.177,"colour":"purple","alpha":1},{"at":0.77,"colour":"darkblue","alpha":1},{"at":0.98,"colour":"darkblue","alpha":0.42}]]}};
+  let PALETTES = [{"lead":"copper","accent":null},{"lead":"verdigris","accent":null},{"lead":"dark-blue","accent":null},{"lead":"purple","accent":null}];
+  function waveGradients(glow, leads, lead, accent, n) {
+  const rgb = (/** @type {string} */ hex) => {
+    const v = parseInt(hex.replace(/^#/, ""), 16);
+    return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
+  };
+  const out = [];
+  leads[lead].forEach((stops, i) => {
+    const sorted = stops
+      .map((s) => ({ at: s.at, rgba: [...rgb(glow[s.colour]), s.alpha] }))
+      .sort((a, b) => a.at - b.at);
+    if (i === 2 && accent) sorted[0].rgba = [...rgb(accent), sorted[0].rgba[3]];
+    for (let k = 0; k < n; k++) {
+      const x = k / (n - 1);
+      let j = 0;
+      while (j + 1 < sorted.length && sorted[j + 1].at <= x) j++;
+      const a = sorted[j], b = sorted[j + 1];
+      if (x <= a.at || !b) {
+        out.push(...a.rgba);
+        continue;
+      }
+      const t = (x - a.at) / (b.at - a.at);
+      const e = t * t * (3 - 2 * t);
+      out.push(...a.rgba.map((v, c) => v + (b.rgba[c] - v) * e));
+    }
+  });
+  return out;
+}
+  function blendGradients(rows, weights) {
+  const out = new Array(rows[0].length).fill(0);
+  rows.forEach((row, j) => {
+    const w = weights[j];
+    if (w) for (let k = 0; k < row.length; k++) out[k] += row[k] * w;
+  });
+  return out;
+}
+  let paletteGradients = [];
+  const regradient = () => {
+    paletteGradients = PALETTES.map((p) =>
+      waveGradients(WAVE_COLOURS.glow, WAVE_COLOURS.leads, p.lead, p.accent, 64));
+  };
+  regradient();
+  const withGradient = (state) => ({ ...state, gradient: blendGradients(paletteGradients, state.palette) });
+  function backdropAt(track, t, blend) {
+  let k = 0;
+  while (k + 1 < track.length && track[k + 1].at <= t) k++;
+  const strip = (/** @type {any} */ key) => ({
+    base: key.base, waves: key.waves, palette: key.palette, speed: key.speed, amplitude: key.amplitude,
+  });
+  if (k === 0 || !(blend > 0)) return strip(track[k]);
+  const x = Math.min(1, Math.max(0, (t - track[k].at) / blend));
+  if (x === 1) return strip(track[k]); // blended in: exactly the key, no rounding
+  const p = x * x * (3 - 2 * x);
+  /** @returns {any} numbers, arrays and plain objects, blended leaf by leaf */
+  const mix = (/** @type {any} */ a, /** @type {any} */ b) =>
+    Array.isArray(a) ? a.map((v, i) => mix(v, b[i]))
+    : typeof a === "object" ? Object.fromEntries(Object.keys(a).map((n) => [n, mix(a[n], b[n])]))
+    : a + (b - a) * p;
+  return mix(strip(track[k - 1]), strip(track[k]));
+}
+  function wavePhase(track, t, blend) {
+  let phase = Math.min(t, track[0].at) * track[0].speed;
+  let from = track[0].speed;
+  for (let i = 0; i < track.length && track[i].at < t; i++) {
+    const to = track[i].speed;
+    const start = track[i].at;
+    const span = Math.min(t, i + 1 < track.length ? track[i + 1].at : Infinity) - start;
+    const ramp = i === 0 || !(blend > 0) ? 0 : Math.min(span, blend);
+    phase += ramp * from + (ramp ? ((to - from) * ramp * ramp) / (2 * blend) : 0) + (span - ramp) * to;
+    from = ramp ? from + (to - from) * Math.min(1, ramp / blend) : to;
+    if (span - ramp > 0) from = to;
+  }
+  return phase;
+}
+  function pulseAt(pulses, t, rise, length) {
+  const ease = (/** @type {number} */ x) => {
+    const c = Math.min(1, Math.max(0, x));
+    return c * c * (3 - 2 * c);
+  };
+  let level = 0;
+  for (const p of pulses) {
+    const end = Math.min(p.at + length, p.until);
+    if (t < p.at || t >= end) continue;
+    const peak = p.at + rise;
+    const here = t < peak ? ease((t - p.at) / rise) : end > peak ? 1 - ease((t - peak) / (end - peak)) : 0;
+    level = Math.max(level, here);
+  }
+  return level;
+}
+  const live = new URLSearchParams(location.search).get("live") === "1";
+  // px: screen pixels per composition pixel, from the Web story (webstory.mjs
+  // screenScale), so the waves are sized to the real screen, not the layout.
+  const px = Math.min(2, Math.max(0.1, Number(new URLSearchParams(location.search).get("px")) || 1));
+  const backdropEl = document.getElementById("backdrop");
+  const backdrop = window.createBackdrop
+    ? window.createBackdrop(backdropEl.querySelector("canvas"), live ? px * 0.75 : 1, WAVE_SHAPE)
+    : (console.error("[backdrop] backdrop-gl.js didn't load"), { failed: true, draw() {}, setScale() {} });
+  if (backdrop.failed) {
+    backdropEl.classList.add("no-gl");
+    window.__backdropFailed = true;
+  }
+  // backdrop: render mode
+  // A Wrapped video without its Backdrop must not ship looking fine: failing
+  // the seek fails the render (HyperFrames throws a rejected waitUntil).
+  if (!live && backdrop.failed) {
+    addEventListener("hf-seek", (e) =>
+      e.detail.waitUntil(Promise.reject(new Error("[backdrop] WebGL failed, so this Wrapped video would have no Backdrop"))),
+    );
+  } else if (!live) {
+    const drawAt = (t) =>
+      backdrop.draw(withGradient(backdropAt(BACKDROP, t, BLEND_S)), wavePhase(BACKDROP, t, BLEND_S), pulseAt(PULSES, t, PULSE_RISE_S, PULSE_S));
+    addEventListener("hf-seek", (e) => drawAt(e.detail.time));
+    drawAt(0);
+  }
+  // backdrop: live mode
+  // The waves flow on their own clock, so they keep moving while the Story
+  // is paused; their colours and speed still follow the Story's time. A slow
+  // device steps the resolution down, then shows the still. Reduced motion
+  // holds the waves (and the grain) still. ?backdrop=still or ?backdrop=0.3
+  // force the still or a fixed fraction of the screen's pixels, for testing.
+  if (live && !backdrop.failed) {
+    function backdropScale(scale, meanFrameMs) {
+  const SLOW_MS = 40;
+  const steps = [0.75, 0.5, 0.35, 0.25];
+  const recent = meanFrameMs.slice(-2);
+  if (recent.length < 2 || !recent.every((ms) => ms > SLOW_MS)) return scale;
+  const i = steps.indexOf(scale);
+  return i >= 0 && i + 1 < steps.length ? steps[i + 1] : 0;
+}
+    function litWindow(fade) {
+  // The page inlines this function (for the dev tuning panel), so it must
+  // stay self-contained.
+  if (!fade) return [-1, 2, 0.25];
+  return fade.toward === "right" ? [-1, fade.at, fade.length] : [fade.at, 2, fade.length];
+}
+    function blurStretch(blur) {
+  // Inlined into the page too: keep it self-contained.
+  return blur ? [blur.at, blur.width] : [-1, 0.2];
+}
+    function restyleTrack(track, pages, light, palettes) {
+  for (const key of track) {
+    const page = pages[key.kind];
+    key.lead = page.lead;
+    key.speed = page.speed;
+    key.amplitude = page.amplitude;
+    key.palette = palettes.map((p) => (p.lead === key.lead && p.accent === key.accent ? 1 : 0));
+    light.forEach((wave, i) => {
+      key.waves[i].lit = litWindow(wave.fade);
+      key.waves[i].blur = blurStretch(wave.blur);
+    });
+  }
+}
+    function backdropPalettes(keys, leads) {
+  const seen = new Map();
+  for (const k of keys) {
+    for (const lead of [k.lead, ...leads]) {
+      const id = lead + "|" + k.accent;
+      if (!seen.has(id)) seen.set(id, { lead, accent: k.accent });
+    }
+  }
+  return [...seen.values()];
+}
+    function seekBlender(blend, jump) {
+  /** @type {any} */ let shown = null;
+  /** @type {any} */ let from = null;
+  let lastT = /** @type {number | null} */ (null), since = 0;
+  return (/** @type {number} */ t, /** @type {number} */ gap, /** @type {any} */ target) => {
+    if (lastT !== null && shown && Math.abs(t - lastT - gap) > jump) {
+      from = shown;
+      since = 0;
+    } else since += gap;
+    lastT = t;
+    const x = from && blend > 0 ? Math.min(1, since / blend) : 1;
+    if (x === 1) from = null;
+    if (!from) return (shown = target);
+    const p = x * x * (3 - 2 * x);
+    /** @returns {any} */
+    // A list that changed length (the tuning panel added a palette) takes the target's.
+    const mix = (/** @type {any} */ a, /** @type {any} */ b) =>
+      Array.isArray(a) ? (a.length === b.length ? a.map((v, i) => mix(v, b[i])) : b)
+      : typeof a === "object" ? Object.fromEntries(Object.keys(a).map((n) => [n, mix(a[n], b[n])]))
+      : a + (b - a) * p;
+    return (shown = mix(from, target));
+  };
+}
+    // A tap, bar or loop jumps the Story's time: crossfade to the new beat's
+    // Backdrop instead of snapping to it.
+    const followSeek = seekBlender(BLEND_S, 0.25);
+    // For the dev tuning panel (dev.mjs): it edits shape in place,
+    // recolour() repaints every beat after it changes glow or leads (the
+    // stops), and relight() restyles every beat after it changes the light
+    // (fade and blur points) or pages (lead, motion), and repalette() after
+    // it adds a lead. track
+    // tells it where each page's first beat is, to jump there.
+    window.__backdropTune = {
+      shape: WAVE_SHAPE,
+      glow: WAVE_COLOURS.glow,
+      leads: WAVE_COLOURS.leads,
+      light: [{"fade":{"at":0.45,"toward":"right","length":0.3},"blur":null},{"fade":null,"blur":{"at":0.2,"width":0.2}},{"fade":{"at":0.11,"toward":"right","length":0.3},"blur":null},{"fade":{"at":0.59,"toward":"left","length":0.51},"blur":null},{"fade":{"at":0.73,"toward":"right","length":0.28},"blur":null}],
+      pages: {"intro":{"lead":"copper","speed":0.6,"amplitude":0.8},"posts":{"lead":"dark-blue","speed":0.6,"amplitude":0.8},"likes":{"lead":"dark-blue","speed":0.65,"amplitude":0.8},"busiest-month":{"lead":"verdigris","speed":0.6,"amplitude":0.8},"categories-title":{"lead":"verdigris","speed":0.6,"amplitude":0.8},"category":{"lead":"verdigris","speed":0.6,"amplitude":0.8},"favourite-question":{"lead":"verdigris","speed":0.6,"amplitude":0.8},"favourite-category":{"lead":"verdigris","speed":0.6,"amplitude":0.8},"hashtags-title":{"lead":"purple","speed":0.6,"amplitude":0.8},"hashtag":{"lead":"purple","speed":0.6,"amplitude":0.8},"events-collage":{"lead":"copper","speed":0.6,"amplitude":0.8},"event-highlight":{"lead":"copper","speed":0.6,"amplitude":0.8},"top-posts-title":{"lead":"verdigris","speed":0.6,"amplitude":0.8},"top-post":{"lead":"verdigris","speed":0.6,"amplitude":0.8},"house":{"lead":"verdigris","speed":0.7,"amplitude":0.9},"outro":{"lead":"copper","speed":0.6,"amplitude":0.8}},
+      track: BACKDROP,
+      waveGradients,
+      recolour: regradient,
+      relight() {
+        restyleTrack(BACKDROP, this.pages, this.light, PALETTES);
+      },
+      // After the panel changes the background: the Waves' base and the page.
+      background: "#192533",
+      rebase(hex) {
+        this.background = hex;
+        const n = parseInt(hex.slice(1), 16);
+        const rgb = [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+        for (const key of BACKDROP) key.base = rgb;
+        document.documentElement.style.background = document.body.style.background = hex;
+        const root = document.getElementById("root");
+        if (root) root.style.background = hex;
+      },
+      // After the panel adds a lead: every lead's palettes, repainted and
+      // reweighed.
+      repalette() {
+        PALETTES = backdropPalettes(BACKDROP, Object.keys(WAVE_COLOURS.leads));
+        regradient();
+        this.relight();
+      },
+    };
+    const forced = new URLSearchParams(location.search).get("backdrop");
+    const fixed = Number(forced);
+    const adapt = !(fixed > 0 && fixed <= 1);
+    // level: the fraction of the screen's real pixels the waves are drawn at.
+    let level = adapt ? 0.75 : fixed;
+    backdrop.setScale(px * level);
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+    const WARMUP_FRAMES = 30, WINDOW_FRAMES = 60, MAX_STEP_S = 0.1, PAUSED_S = 0.25;
+    let stopped = forced === "still";
+    let phase = 0, last = null, frames = 0, sampled = 0, spentMs = 0;
+    const means = [];
+    if (stopped) backdropEl.classList.add("no-gl");
+    else backdropEl.classList.add("grain-live");
+    const frame = (now) => {
+      if (stopped) return;
+      const gap = last === null ? 0 : (now - last) / 1000;
+      last = now;
+      const tl = window.__timelines && window.__timelines.wrapped;
+      const storyT = tl ? tl.time() : 0;
+      const state = followSeek(storyT, gap, backdropAt(BACKDROP, storyT, BLEND_S));
+      if (!reduce.matches) phase += Math.min(gap, MAX_STEP_S) * state.speed;
+      // A Pulse is light, not motion, so it plays under reduced motion too.
+      backdrop.draw(withGradient(state), phase, pulseAt(PULSES, storyT, PULSE_RISE_S, PULSE_S));
+      // Judge speed by the time between frames, skipping start-up and any
+      // gap from the tab being hidden.
+      if (adapt && ++frames > WARMUP_FRAMES && gap > 0 && gap < PAUSED_S) {
+        spentMs += gap * 1000;
+        if (++sampled === WINDOW_FRAMES) {
+          means.push(spentMs / sampled);
+          const next = backdropScale(level, means);
+          sampled = 0;
+          spentMs = 0;
+          if (next === 0) {
+            console.warn("[backdrop] too slow on this device; showing the still image");
+            backdropEl.classList.remove("grain-live");
+            backdropEl.classList.add("no-gl");
+            stopped = true;
+            return;
+          }
+          if (next !== level) means.length = 0; // judge the new resolution afresh
+          level = next;
+          backdrop.setScale(px * level);
+        }
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+</script>
+<script>
   function tickerValue(n, q) {
   if (q >= 1) return n;
   return Math.max(0, Math.floor(n + 1 - Math.pow(n + 1, 1 - q)));
@@ -134,77 +577,129 @@
   window.__timelines = window.__timelines || {};
   const tl = gsap.timeline({ paused: true });
   tl.from("#intro-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 0.15);
+  tl.from("#intro-1 .fade-layer", { opacity: 0, duration: 0.8, ease: "power2.out" }, 0);
   tl.from("#totals-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 3.15);
+  tl.from("#totals-1 .fade-layer", { opacity: 0, duration: 0.8, ease: "power2.out" }, 3);
   document.querySelectorAll("#totals-1 .strip").forEach((strip, i) => {
     const land = 20 + Number(strip.dataset.digit);
     tl.fromTo(strip, { yPercent: 0 }, { yPercent: -100 * land / 30,
       duration: 2.3 + i * 0.18, ease: "power4.out" }, 3.5);
   });
-  tl.to("#totals-1", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 6.2);
-  tl.set("#totals-2", { visibility: "visible" }, 6.5);
-  tl.from("#totals-2 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 6.65);
+  document.querySelectorAll("#totals-1 .fly").forEach((el) => {
+    tl.fromTo(el, { "--z": Number(el.dataset.z0) }, { "--z": Number(el.dataset.z1),
+      duration: 5, ease: "none" }, 3);
+  });
+  tl.to("#totals-1", { autoAlpha: 0, duration: 0.3, ease: "power2.in" }, 7.7);
+  tl.to("#totals-1 > :not(.fade-layer)", { y: "-4vmin", duration: 0.3, ease: "power2.in" }, 7.7);
+  tl.set("#totals-2", { visibility: "visible" }, 8);
+  tl.from("#totals-2 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 8.15);
   document.querySelectorAll("#totals-2 .ticker").forEach((el) => {
     const to = Number(el.dataset.to), p = { q: 0 }, fmt = new Intl.NumberFormat("en-GB");
     tl.to(p, { q: 1, duration: 3, ease: "power1.out",
-      onUpdate: () => { el.textContent = fmt.format(tickerValue(to, p.q)); } }, 7);
+      onUpdate: () => { el.textContent = fmt.format(tickerValue(to, p.q)); } }, 8.5);
   });
-  tl.from("#busiest-month-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 11.65);
-  tl.from("#busiest-month-1 .backdrop", { opacity: 0, duration: 0.8, ease: "power2.out" }, 11.5);
-  tl.from("#categories-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 14.65);
-  tl.to("#categories-1", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 16.2);
-  tl.set("#categories-2", { visibility: "visible" }, 16.5);
-  tl.from("#categories-2 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 16.65);
-  tl.from("#categories-2 .backdrop", { opacity: 0, duration: 0.8, ease: "power2.out" }, 16.5);
-  tl.to("#categories-2", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 19.2);
-  tl.set("#categories-3", { visibility: "visible" }, 19.5);
-  tl.from("#categories-3 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 19.65);
-  tl.from("#categories-3 .backdrop", { opacity: 0, duration: 0.8, ease: "power2.out" }, 19.5);
-  tl.to("#categories-3", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 22.2);
-  tl.set("#categories-4", { visibility: "visible" }, 22.5);
-  tl.from("#categories-4 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 22.65);
-  tl.from("#categories-4 .backdrop", { opacity: 0, duration: 0.8, ease: "power2.out" }, 22.5);
-  tl.from("#hashtags-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 25.65);
-  tl.to("#hashtags-1", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 27.2);
-  tl.set("#hashtags-2", { visibility: "visible" }, 27.5);
-  tl.from("#hashtags-2 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 27.65);
-  tl.from("#hashtags-2 .backdrop", { opacity: 0, duration: 0.8, ease: "power2.out" }, 27.5);
-  tl.to("#hashtags-2", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 30.2);
-  tl.set("#hashtags-3", { visibility: "visible" }, 30.5);
-  tl.from("#hashtags-3 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 30.65);
-  tl.from("#hashtags-3 .backdrop", { opacity: 0, duration: 0.8, ease: "power2.out" }, 30.5);
-  tl.to("#hashtags-3", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 33.2);
-  tl.set("#hashtags-4", { visibility: "visible" }, 33.5);
-  tl.from("#hashtags-4 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 33.65);
-  tl.from("#hashtags-4 .backdrop", { opacity: 0, duration: 0.8, ease: "power2.out" }, 33.5);
-  tl.from("#events-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 36.65);
-  tl.from("#events-1 .backdrop", { opacity: 0, duration: 0.8, ease: "power2.out" }, 36.5);
-  tl.to("#events-1", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 39.2);
-  tl.set("#events-2", { visibility: "visible" }, 39.5);
-  tl.from("#events-2 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 39.65);
-  tl.to("#events-2", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 42.2);
-  tl.set("#events-3", { visibility: "visible" }, 42.5);
-  tl.from("#events-3 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 42.65);
-  tl.to("#events-3", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 45.2);
-  tl.set("#events-4", { visibility: "visible" }, 45.5);
-  tl.from("#events-4 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 45.65);
-  tl.from("#top-posts-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 48.65);
-  tl.to("#top-posts-1", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 50.2);
-  tl.set("#top-posts-2", { visibility: "visible" }, 50.5);
-  tl.from("#top-posts-2 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 50.65);
-  tl.to("#top-posts-2", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 53.7);
-  tl.set("#top-posts-3", { visibility: "visible" }, 54);
-  tl.from("#top-posts-3 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 54.15);
-  tl.to("#top-posts-3", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 57.2);
-  tl.set("#top-posts-4", { visibility: "visible" }, 57.5);
-  tl.from("#top-posts-4 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 57.65);
-  tl.to("#top-posts-4", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 60.7);
-  tl.set("#top-posts-5", { visibility: "visible" }, 61);
-  tl.from("#top-posts-5 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 61.15);
-  tl.to("#top-posts-5", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 64.2);
-  tl.set("#top-posts-6", { visibility: "visible" }, 64.5);
-  tl.from("#top-posts-6 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 64.65);
-  tl.from("#outro-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 68.15);
-  tl.set({}, {}, 71);
+  document.querySelectorAll("#totals-2 .reaction").forEach((el) => {
+    const t = 8 + Number(el.dataset.at);
+    tl.fromTo(el, { "--pop": 0 }, { "--pop": 1, duration: 0.35, ease: "back.out(3)" }, t);
+    tl.fromTo(el, { "--rise": 0 }, { "--rise": 1, duration: 2.2, ease: "power1.out" }, t);
+    tl.fromTo(el, { "--sway": 0 }, { "--sway": 1, duration: 2.2, ease: "sine.inOut" }, t);
+    tl.fromTo(el, { "--fade": 1 }, { "--fade": 0, duration: 0.6, ease: "power1.in" }, t + 1.6);
+  });
+  tl.from("#busiest-month-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 13.15);
+  tl.from("#busiest-month-1 .fade-layer", { opacity: 0, duration: 0.8, ease: "power2.out" }, 13);
+  tl.from("#categories-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 16.15);
+  tl.to("#categories-1", { autoAlpha: 0, duration: 0.3, ease: "power2.in" }, 17.7);
+  tl.to("#categories-1 > :not(.fade-layer)", { y: "-4vmin", duration: 0.3, ease: "power2.in" }, 17.7);
+  tl.set("#categories-2", { visibility: "visible" }, 18);
+  tl.from("#categories-2 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 18.15);
+  tl.from("#categories-2 .fade-layer", { opacity: 0, duration: 0.8, ease: "power2.out" }, 18);
+  tl.to("#categories-2", { autoAlpha: 0, duration: 0.3, ease: "power2.in" }, 20.7);
+  tl.to("#categories-2 > :not(.fade-layer)", { y: "-4vmin", duration: 0.3, ease: "power2.in" }, 20.7);
+  tl.set("#categories-3", { visibility: "visible" }, 21);
+  tl.from("#categories-3 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 21.15);
+  tl.from("#categories-3 .fade-layer", { opacity: 0, duration: 0.8, ease: "power2.out" }, 21);
+  tl.to("#categories-3", { autoAlpha: 0, duration: 0.3, ease: "power2.in" }, 23.7);
+  tl.to("#categories-3 > :not(.fade-layer)", { y: "-4vmin", duration: 0.3, ease: "power2.in" }, 23.7);
+  tl.set("#categories-4", { visibility: "visible" }, 24);
+  tl.from("#categories-4 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 24.15);
+  tl.from("#categories-4 .fade-layer", { opacity: 0, duration: 0.8, ease: "power2.out" }, 24);
+  tl.to("#categories-4", { autoAlpha: 0, duration: 0.3, ease: "power2.in" }, 26.7);
+  tl.to("#categories-4 > :not(.fade-layer)", { y: "-4vmin", duration: 0.3, ease: "power2.in" }, 26.7);
+  tl.set("#categories-5", { visibility: "visible" }, 27);
+  tl.from("#categories-5 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 27.15);
+  tl.to("#categories-5", { autoAlpha: 0, duration: 0.3, ease: "power2.in" }, 29.2);
+  tl.to("#categories-5 > :not(.fade-layer)", { y: "-4vmin", duration: 0.3, ease: "power2.in" }, 29.2);
+  tl.set("#categories-6", { visibility: "visible" }, 29.5);
+  tl.from("#categories-6 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 29.65);
+  tl.from("#categories-6 .fade-layer", { opacity: 0, duration: 0.8, ease: "power2.out" }, 29.5);
+  tl.from("#hashtags-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 33.15);
+  tl.to("#hashtags-1", { autoAlpha: 0, duration: 0.3, ease: "power2.in" }, 34.7);
+  tl.to("#hashtags-1 > :not(.fade-layer)", { y: "-4vmin", duration: 0.3, ease: "power2.in" }, 34.7);
+  tl.set("#hashtags-2", { visibility: "visible" }, 35);
+  tl.from("#hashtags-2 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 35.15);
+  tl.from("#hashtags-2 .fade-layer", { opacity: 0, duration: 0.8, ease: "power2.out" }, 35);
+  tl.to("#hashtags-2", { autoAlpha: 0, duration: 0.3, ease: "power2.in" }, 37.7);
+  tl.to("#hashtags-2 > :not(.fade-layer)", { y: "-4vmin", duration: 0.3, ease: "power2.in" }, 37.7);
+  tl.set("#hashtags-3", { visibility: "visible" }, 38);
+  tl.from("#hashtags-3 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 38.15);
+  tl.from("#hashtags-3 .fade-layer", { opacity: 0, duration: 0.8, ease: "power2.out" }, 38);
+  tl.to("#hashtags-3", { autoAlpha: 0, duration: 0.3, ease: "power2.in" }, 40.7);
+  tl.to("#hashtags-3 > :not(.fade-layer)", { y: "-4vmin", duration: 0.3, ease: "power2.in" }, 40.7);
+  tl.set("#hashtags-4", { visibility: "visible" }, 41);
+  tl.from("#hashtags-4 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 41.15);
+  tl.from("#hashtags-4 .fade-layer", { opacity: 0, duration: 0.8, ease: "power2.out" }, 41);
+  tl.from("#events-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 44.15);
+  tl.from("#events-1 .fade-layer", { opacity: 0, duration: 0.8, ease: "power2.out" }, 44);
+  tl.to("#events-1", { autoAlpha: 0, duration: 0.3, ease: "power2.in" }, 46.7);
+  tl.to("#events-1 > :not(.fade-layer)", { y: "-4vmin", duration: 0.3, ease: "power2.in" }, 46.7);
+  tl.set("#events-2", { visibility: "visible" }, 47);
+  tl.from("#events-2 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 47.15);
+  tl.to("#events-2", { autoAlpha: 0, duration: 0.3, ease: "power2.in" }, 49.7);
+  tl.to("#events-2 > :not(.fade-layer)", { y: "-4vmin", duration: 0.3, ease: "power2.in" }, 49.7);
+  tl.set("#events-3", { visibility: "visible" }, 50);
+  tl.from("#events-3 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 50.15);
+  tl.from("#top-posts-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 53.15);
+  tl.to("#top-posts-1", { autoAlpha: 0, duration: 0.3, ease: "power2.in" }, 54.7);
+  tl.to("#top-posts-1 > :not(.fade-layer)", { y: "-4vmin", duration: 0.3, ease: "power2.in" }, 54.7);
+  tl.set("#top-posts-2", { visibility: "visible" }, 55);
+  tl.from("#top-posts-2 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 55.15);
+  document.querySelectorAll("#top-posts-2 .deck-card").forEach((el) => {
+    tl.fromTo(el, { "--f": 0 }, { "--f": 1, duration: 0.8, ease: "power1.out" }, 55.2);
+    tl.fromTo(el, { "--t": 0 }, { "--t": 1, duration: 0.8, ease: "power2.inOut" }, 55.2);
+  });
+  tl.to("#top-posts-2 .deck-card.front", { x: "50vw", xPercent: 120, y: "-10vmin", rotation: 14,
+    duration: 0.8, ease: "power1.in" }, 59);
+  tl.to("#top-posts-2 > :not(.deck)", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 58.7);
+  tl.set("#top-posts-2 .deck-card.back", { "--gone": 1 }, 59);
+  tl.set("#top-posts-2 .deck", { zIndex: 2 }, 59);
+  tl.set("#top-posts-3", { visibility: "visible" }, 59);
+  tl.set("#top-posts-2", { autoAlpha: 0 }, 59.8);
+  tl.from("#top-posts-3 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 59.15);
+  document.querySelectorAll("#top-posts-3 .deck-card").forEach((el) => {
+    tl.fromTo(el, { "--f": 0 }, { "--f": 1, duration: 0.3, ease: "power1.out" }, 59);
+    tl.fromTo(el, { "--t": 0 }, { "--t": 1, duration: 0.8, ease: "power2.inOut" }, 59.15);
+  });
+  tl.to("#top-posts-3 .deck-card.front", { x: "50vw", xPercent: 120, y: "-10vmin", rotation: 14,
+    duration: 0.8, ease: "power1.in" }, 63);
+  tl.to("#top-posts-3 > :not(.deck)", { autoAlpha: 0, y: "-4vmin", duration: 0.3, ease: "power2.in" }, 62.7);
+  tl.set("#top-posts-3 .deck-card.back", { "--gone": 1 }, 63);
+  tl.set("#top-posts-3 .deck", { zIndex: 2 }, 63);
+  tl.set("#top-posts-4", { visibility: "visible" }, 63);
+  tl.set("#top-posts-3", { autoAlpha: 0 }, 63.8);
+  tl.from("#top-posts-4 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 63.15);
+  document.querySelectorAll("#top-posts-4 .deck-card").forEach((el) => {
+    tl.fromTo(el, { "--f": 0 }, { "--f": 1, duration: 0.3, ease: "power1.out" }, 63);
+    tl.fromTo(el, { "--t": 0 }, { "--t": 1, duration: 0.8, ease: "power2.inOut" }, 63.15);
+  });
+  document.querySelectorAll("#top-posts-4 .cheer").forEach((el) => {
+    const t = 63 + Number(el.dataset.at);
+    tl.fromTo(el, { "--rise": 0 }, { "--rise": 1, duration: 2.4, ease: "sine.out" }, t);
+    tl.fromTo(el, { "--sway": -1 }, { "--sway": 1, duration: 1.2, ease: "sine.inOut", repeat: 1, yoyo: true }, t);
+    tl.fromTo(el, { "--fade": 1 }, { "--fade": 0, duration: 0.7, ease: "power1.in" }, t + 1.7);
+  });
+  tl.from("#outro-1 .reveal", { y: 40, opacity: 0, duration: 0.5, stagger: 0.12, ease: "power3.out" }, 67.15);
+  tl.from("#outro-1 .fade-layer", { opacity: 0, duration: 0.8, ease: "power2.out" }, 67);
+  tl.set({}, {}, 70);
   window.__timelines.wrapped = tl;
 </script>
 </body>

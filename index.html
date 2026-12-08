@@ -1,13 +1,18 @@
 <!doctype html>
 <html lang="en-GB">
-<head><meta name="robots" content="noindex,nofollow">
+<head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>St Benedict&#39;s School · 2026 Wrapped</title>
+<title>The Madeira School · 2026 Wrapped</title>
 <script src="vendor/hyperframes-player.js"></script>
 <style>
+  /* Gelion, the design's face, for every word on the page; where it isn't
+     installed, system-ui stands in. */
+  @font-face { font-family: Gelion; font-weight: 400; src: local("Gelion Regular"), local("Gelion-Regular"); }
+  @font-face { font-family: Gelion; font-weight: 500; src: local("Gelion Medium"), local("Gelion-Medium"); }
+  @font-face { font-family: Gelion; font-weight: 700; src: local("Gelion Bold"), local("Gelion-Bold"); }
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
-    font-family: system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+    font-family: Gelion, system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
   #stage { position: absolute; inset: 0; }
   hyperframes-player { display: block; width: 100%; height: 100%; }
   #taps { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 2fr; }
@@ -28,13 +33,38 @@
   #loops span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
     background: #000a; color: #fff; opacity: 0.5; }
   #loops span[hidden] { display: none; }
-  #loops text { fill: currentColor; stroke: none; font: 700 8px system-ui, sans-serif; }
+  /* Over the composition's drawn button; the same vmin box lines up, as the
+     composition takes the viewport's shape. Invisible but for a focus ring
+     and the shine. */
+  #learn-more { position: absolute; left: 50%; top: calc(50% + 22.36vmin);
+    translate: -50% -50%; width: 23.7vmin; height: 5.93vmin;
+    border-radius: 2.965vmin; -webkit-tap-highlight-color: transparent;
+    font-size: 0; color: transparent; overflow: hidden; }
+  #learn-more[hidden] { display: none; }
+  #learn-more:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  /* Shine: a slanted streak of light sweeps across the drawn button on hover
+     (or keyboard focus), clipped to the pill. Leaving mid-sweep fades the
+     streak out where it is; only once it is invisible does it go back to the
+     start (the delayed translate), so each hover sweeps once, left to right.
+     Not on touch screens, where a tap would leave :hover stuck on. */
+  #learn-more::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(110deg, transparent 25%, #ffffff8c 50%, transparent 75%);
+    translate: -110% 0; opacity: 0; transition: opacity 0.25s ease-out, translate 0s 0.25s; }
+  @media (hover: hover) {
+    #learn-more:hover::after { translate: 110% 0; opacity: 1;
+      transition: translate 0.75s cubic-bezier(0.3, 0, 0.2, 1), opacity 0s; }
+  }
+  #learn-more:focus-visible::after { translate: 110% 0; opacity: 1;
+    transition: translate 0.75s cubic-bezier(0.3, 0, 0.2, 1), opacity 0s; }
+  @media (prefers-reduced-motion: reduce) { #learn-more::after { display: none; } }
+  #loops text { fill: currentColor; stroke: none; font: 700 8px Gelion, system-ui, sans-serif; }
 </style>
 </head>
 <body>
 <div id="stage">
   <hyperframes-player disable-click-to-play disable-fullscreen></hyperframes-player>
   <div id="taps"><div data-step="-1"></div><div data-step="1"></div></div>
+  <a id="learn-more" href="https://www.interactiveschools.com/" target="_blank" rel="noopener" hidden>Learn more</a>
   <nav id="bars" aria-label="Scenes"></nav>
   <div id="loops" role="status">
     <span id="loop-scene" title="Looping this Scene (Shift+R)" aria-label="Looping this Scene" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l3 3-3 3"/><path d="M5 11v-1a4 4 0 0 1 4-4h10"/><path d="M8 21l-3-3 3-3"/><path d="M19 13v1a4 4 0 0 1-4 4H5"/><text x="12" y="15" text-anchor="middle">1</text></svg></span>
@@ -42,8 +72,8 @@
   </div>
 </div>
 <script>
-  const stops = [{"id":"intro","start":0,"end":3},{"id":"totals","start":3,"end":11.5},{"id":"busiest-month","start":11.5,"end":14.5},{"id":"categories","start":14.5,"end":25.5},{"id":"hashtags","start":25.5,"end":36.5},{"id":"events","start":36.5,"end":48.5},{"id":"top-posts","start":48.5,"end":68},{"id":"outro","start":68,"end":71}];
-  const beats = [0,3,6.5,11.5,14.5,16.5,19.5,22.5,25.5,27.5,30.5,33.5,36.5,39.5,42.5,45.5,48.5,50.5,54,57.5,61,64.5,68];
+  const stops = [{"id":"intro","start":0,"end":3},{"id":"totals","start":3,"end":13},{"id":"busiest-month","start":13,"end":16},{"id":"categories","start":16,"end":33},{"id":"hashtags","start":33,"end":44},{"id":"events","start":44,"end":53},{"id":"top-posts","start":53,"end":67},{"id":"outro","start":67,"end":70}];
+  const beats = [0,3,8,13,16,18,21,24,27,29.5,33,35,38,41,44,47,50,53,55,59,63,67];
   const HOLD_MS = 250;
   const SHORT_SIDE = 1080;
   const COMPOSITION = "portrait/index.html";
@@ -55,18 +85,25 @@
     .map((_, i) => `<button type="button" data-index="${i}" aria-label="Scene ${i + 1} of ${stops.length}"><span><i></i></span></button>`)
     .join("");
   const fills = [...bars.querySelectorAll("i")];
+  const learnMore = document.getElementById("learn-more");
 
   function stageSize(width, height, shortSide) {
   if (!(width > 0 && height > 0)) return null;
   const k = shortSide / Math.min(width, height);
   return { width: Math.round(width * k), height: Math.round(height * k) };
 }
+  function screenScale(width, height, dpr, shortSide) {
+  const side = Math.min(width, height);
+  if (!(side > 0)) return 1;
+  return Math.min(2, Math.round(((side * (dpr || 1)) / shortSide) * 1000) / 1000);
+}
   function loopJump(scene, t, early) {
   return t >= scene.end - early ? scene.start : null;
 }
 
   // The composition takes the screen's shape. The first load passes the size
-  // in the URL so the runtime reports it from the start; a later resize
+  // in the URL so the runtime reports it from the start, and live=1 so the
+  // Backdrop flows on its own clock (composition.mjs); a later resize
   // updates it in place, so the Story keeps playing where it was.
   function fit() {
     const size = stageSize(stage.clientWidth, stage.clientHeight, SHORT_SIDE);
@@ -75,7 +112,9 @@
     player.setAttribute("height", size.height);
     if (!player.hasAttribute("src")) {
       player.addEventListener("ready", () => player.play(), { once: true });
-      player.setAttribute("src", COMPOSITION + "?w=" + size.width + "&h=" + size.height);
+      // px: screen pixels per composition pixel, so the Backdrop draws sharp.
+      const px = screenScale(stage.clientWidth, stage.clientHeight, devicePixelRatio, SHORT_SIDE);
+      player.setAttribute("src", COMPOSITION + "?w=" + size.width + "&h=" + size.height + "&px=" + px + "&live=1");
       return;
     }
     // The runtime reports the declared size whenever it re-sends its
@@ -146,6 +185,7 @@
       : null;
     if (jump !== null) seekTo(jump);
     show(shownTime);
+    learnMore.hidden = stops[indexAt(shownTime)].id !== "outro";
     requestAnimationFrame(frame);
   })();
 
